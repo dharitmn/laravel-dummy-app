@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Dashboard\Services;
+
+use App\Models\User;
+use App\Modules\Customer\Enums\CustomerStatus;
+use App\Modules\Customer\Models\Customer;
+use App\Modules\Project\Enums\ProjectStatus;
+use App\Modules\Project\Models\Project;
+use Spatie\Activitylog\Models\Activity;
+
+class DashboardService
+{
+    /**
+     * Aggregate the numbers shown on both the web dashboard and mobile home.
+     *
+     * @return array<string, mixed>
+     */
+    public function stats(User $user): array
+    {
+        $projectsByStatus = Project::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        return [
+            'customers_total' => Customer::query()->count(),
+            'customers_active' => Customer::query()->where('status', CustomerStatus::Active)->count(),
+            'customers_leads' => Customer::query()->where('status', CustomerStatus::Lead)->count(),
+            'projects_total' => (int) $projectsByStatus->sum(),
+            'projects_by_status' => collect(ProjectStatus::cases())
+                ->mapWithKeys(fn (ProjectStatus $status) => [
+                    $status->value => (int) ($projectsByStatus[$status->value] ?? 0),
+                ]),
+            'projects_overdue' => Project::query()
+                ->whereNotNull('due_date')
+                ->whereDate('due_date', '<', today())
+                ->whereNotIn('status', [ProjectStatus::Completed, ProjectStatus::Cancelled])
+                ->count(),
+            'my_open_projects' => Project::query()
+                ->where('assigned_to', $user->id)
+                ->whereNotIn('status', [ProjectStatus::Completed, ProjectStatus::Cancelled])
+                ->count(),
+            'users_total' => $user->can('users.view') ? User::query()->count() : null,
+        ];
+    }
+
+    /**
+     * Recent activity feed (admin/manager only, backed by spatie/activitylog).
+     */
+    public function recentActivity(User $user, int $limit = 10)
+    {
+        if (! $user->can('activity.view')) {
+            return collect();
+        }
+
+        return Activity::query()
+            ->with('causer')
+            ->latest()
+            ->limit($limit)
+            ->get()
+            ->map(fn (Activity $activity) => [
+                'description' => $activity->description,
+                'log_name' => $activity->log_name,
+                'causer' => $activity->causer?->name,
+                'subject_type' => $activity->subject_type ? class_basename($activity->subject_type) : null,
+                'created_at' => $activity->created_at,
+            ]);
+    }
+
+    /**
+     * Projects closest to their deadline, for the dashboard side panel.
+     */
+    public function upcomingDeadlines(int $limit = 5)
+    {
+        return Project::query()
+            ->with(['customer:id,uuid,name'])
+            ->whereNotNull('due_date')
+            ->whereNotIn('status', [ProjectStatus::Completed, ProjectStatus::Cancelled])
+            ->orderBy('due_date')
+            ->limit($limit)
+            ->get();
+    }
+}

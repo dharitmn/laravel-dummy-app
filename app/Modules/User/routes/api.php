@@ -1,0 +1,13 @@
+<?php
+
+use App\Modules\User\Http\Controllers\Api\ProfileController;
+use App\Modules\User\Http\Controllers\Api\UserController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('api/v1')->name('api.')->middleware(['api', 'auth:sanctum'])->group(function () {
+    Route::apiResource('users', UserController::class);
+
+    // Multipart avatar uploads must POST; method spoofing handles PUT semantics.
+    Route::post('profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+});
