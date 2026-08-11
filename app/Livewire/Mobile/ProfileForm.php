@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Mobile;
 
-use App\Modules\User\Services\UserService;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Validator;
+use App\Modules\Mobile\Support\ApiClient;
 use Livewire\Component;
 use Native\Mobile\Attributes\OnNative;
 use Native\Mobile\Events\Camera\PhotoTaken;
@@ -24,28 +22,39 @@ class ProfileForm extends Component
 
     public function mount(): void
     {
-        $user = auth()->user();
+        $user = (array) session('mobile.user', []);
 
-        $this->name = $user->name;
-        $this->email = $user->email;
-        $this->phone = $user->phone;
+        $this->name = $user['name'] ?? '';
+        $this->email = $user['email'] ?? '';
+        $this->phone = $user['phone'] ?? null;
     }
 
     public function save(): void
     {
-        $user = auth()->user();
-
-        $validated = Validator::make([
+        $response = ApiClient::authed()->post('profile', [
             'name' => $this->name,
             'email' => $this->email,
             'phone' => $this->phone,
-        ], [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
-            'phone' => ['nullable', 'string', 'max:30'],
-        ])->validate();
+        ]);
 
-        $user->fill($validated)->save();
+        if ($response->status() === 422) {
+            foreach ((array) $response->json('errors') as $field => $messages) {
+                $this->addError($field, implode(' ', (array) $messages));
+            }
+
+            return;
+        }
+
+        if ($response->failed()) {
+            $this->statusMessage = 'Server error ('.$response->status().'). Try again.';
+
+            return;
+        }
+
+        session(['mobile.user' => array_merge(
+            (array) session('mobile.user', []),
+            (array) $response->json('data'),
+        )]);
 
         $this->statusMessage = 'Profile saved.';
     }
@@ -67,18 +76,29 @@ class ProfileForm extends Component
             return;
         }
 
-        app(UserService::class)->updateAvatar(
-            auth()->user(),
-            new UploadedFile($path, basename($path)),
-        );
+        $response = ApiClient::authed()
+            ->attach('avatar', file_get_contents($path), basename($path))
+            ->post('profile', [
+                'name' => $this->name,
+                'email' => $this->email,
+                'phone' => $this->phone,
+            ]);
 
-        $this->statusMessage = 'Avatar updated from camera.';
+        if ($response->successful()) {
+            session(['mobile.user' => array_merge(
+                (array) session('mobile.user', []),
+                (array) $response->json('data'),
+            )]);
+            $this->statusMessage = 'Avatar updated from camera.';
+        } else {
+            $this->statusMessage = 'Avatar upload failed ('.$response->status().').';
+        }
     }
 
     public function render()
     {
         return view('livewire.mobile.profile-form', [
-            'user' => auth()->user(),
+            'user' => (array) session('mobile.user', []),
         ]);
     }
 }

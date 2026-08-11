@@ -8,30 +8,31 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Mobile (NativePHP) routes
 |--------------------------------------------------------------------------
-| These render the mobile presentation layer. Inside the NativePHP shell
-| the app talks to itself over the embedded server, so the standard web
-| session guard applies. The same routes also work in a browser for
-| development previews.
+| The mobile presentation layer. Screens are rendered by the embedded
+| Laravel runtime but all data comes from the central API (Sanctum token
+| in the session), so the app and the web portal share one database.
 */
 
 Route::prefix('mobile')->name('mobile.')->middleware('web')->group(function () {
-    Route::middleware('guest')->group(function () {
-        Route::get('login', [MobileAuthController::class, 'create'])->name('login');
-        Route::post('login', [MobileAuthController::class, 'store'])
-            ->middleware('throttle:login')
-            ->name('login.store');
-    });
+    Route::get('login', [MobileAuthController::class, 'create'])->name('login');
+    Route::post('login', [MobileAuthController::class, 'store'])
+        ->middleware('throttle:login')
+        ->name('login.store');
 
-    Route::middleware('auth')->group(function () {
+    Route::middleware('mobile.auth')->group(function () {
         Route::post('logout', [MobileAuthController::class, 'destroy'])->name('logout');
 
         Route::get('dashboard', [MobileAppController::class, 'dashboard'])->name('dashboard');
 
         Route::get('customers', [MobileAppController::class, 'customers'])->name('customers');
-        Route::get('customers/{customer}', [MobileAppController::class, 'customer'])->name('customers.show');
+        Route::get('customers/create', [MobileAppController::class, 'createCustomer'])->name('customers.create');
+        Route::post('customers', [MobileAppController::class, 'storeCustomer'])->name('customers.store');
+        Route::get('customers/{uuid}', [MobileAppController::class, 'customer'])->name('customers.show');
 
         Route::get('projects', [MobileAppController::class, 'projects'])->name('projects');
-        Route::get('projects/{project}', [MobileAppController::class, 'project'])->name('projects.show');
+        Route::get('projects/create', [MobileAppController::class, 'createProject'])->name('projects.create');
+        Route::post('projects', [MobileAppController::class, 'storeProject'])->name('projects.store');
+        Route::get('projects/{uuid}', [MobileAppController::class, 'project'])->name('projects.show');
 
         Route::get('notifications', [MobileAppController::class, 'notifications'])->name('notifications');
         Route::patch('notifications/{id}/read', [MobileAppController::class, 'markNotificationRead'])->name('notifications.read');

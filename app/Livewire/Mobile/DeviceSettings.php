@@ -82,8 +82,11 @@ class DeviceSettings extends Component
     #[OnNative(TokenGenerated::class)]
     public function handlePushToken(string $token): void
     {
-        // Persist the device token so the backend can target this device (e.g. via FCM).
-        auth()->user()->forceFill(['fcm_token' => $token])->saveQuietly();
+        // Report the device token to the central backend so it can push to this device.
+        rescue(
+            fn () => \App\Modules\Mobile\Support\ApiClient::authed()->post('profile/fcm-token', ['token' => $token]),
+            report: false,
+        );
 
         $this->pushToken = substr($token, 0, 12).'…';
     }

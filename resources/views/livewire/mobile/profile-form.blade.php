@@ -4,16 +4,16 @@
     @endif
 
     <div class="flex items-center gap-4 rounded-xl bg-white dark:bg-gray-800 p-4 shadow-sm ring-1 ring-gray-950/5 dark:ring-white/10">
-        @if ($user->avatarUrl())
-            <img src="{{ $user->avatarUrl() }}" alt="Avatar" class="h-16 w-16 rounded-full object-cover">
+        @if ($user['avatar_url'] ?? null)
+            <img src="{{ $user['avatar_url'] }}" alt="Avatar" class="h-16 w-16 rounded-full object-cover">
         @else
             <span class="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900 text-xl font-medium text-indigo-700 dark:text-indigo-300">
-                {{ str($user->name)->substr(0, 1)->upper() }}
+                {{ str($user['name'] ?? '?')->substr(0, 1)->upper() }}
             </span>
         @endif
         <div>
-            <p class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ $user->name }}</p>
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $user->email }}</p>
+            <p class="text-sm font-medium text-gray-900 dark:text-gray-100">{{ $user['name'] ?? '' }}</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $user['email'] ?? '' }}</p>
             <button type="button" wire:click="takeAvatarPhoto" class="mt-1 text-sm font-medium text-indigo-600 dark:text-indigo-400">
                 📷 Take new avatar photo
             </button>

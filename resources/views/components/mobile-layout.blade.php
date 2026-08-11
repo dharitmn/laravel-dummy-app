@@ -20,14 +20,11 @@
         {{-- Top bar --}}
         <header class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-gray-200 dark:border-gray-700 bg-white/90 dark:bg-gray-800/90 px-4 backdrop-blur">
             <h1 class="text-base font-semibold text-gray-900 dark:text-gray-100">{{ $title ?? config('app.name') }}</h1>
-            @auth
+            @if (session()->has('mobile.token'))
                 <a href="{{ route('mobile.notifications') }}" class="relative p-1 text-gray-500 dark:text-gray-400" aria-label="Notifications">
                     <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" /></svg>
-                    @if (($unreadCount = auth()->user()->unreadNotifications()->count()) > 0)
-                        <span class="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{{ $unreadCount }}</span>
-                    @endif
                 </a>
-            @endauth
+            @endif
         </header>
 
         <main class="flex-1 px-4 py-4 {{ $showNav ? 'pb-20' : '' }}">
@@ -36,7 +33,7 @@
 
         {{-- Bottom tab bar --}}
         @if ($showNav)
-            @auth
+            @if (session()->has('mobile.token'))
                 <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800" style="padding-bottom: env(safe-area-inset-bottom);">
                     @foreach ([
                         ['route' => 'mobile.dashboard', 'label' => 'Home', 'icon' => 'M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75'],
@@ -51,7 +48,7 @@
                         </a>
                     @endforeach
                 </nav>
-            @endauth
+            @endif
         @endif
     </div>
 

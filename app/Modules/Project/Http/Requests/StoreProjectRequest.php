@@ -18,6 +18,27 @@ class StoreProjectRequest extends FormRequest
     }
 
     /**
+     * Mobile/API clients reference customers and assignees by UUID;
+     * resolve those to internal ids before validation.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->filled('customer') && ! $this->filled('customer_id')) {
+            $this->merge([
+                'customer_id' => \App\Modules\Customer\Models\Customer::query()
+                    ->where('uuid', $this->input('customer'))->value('id'),
+            ]);
+        }
+
+        if ($this->filled('assignee') && ! $this->filled('assigned_to')) {
+            $this->merge([
+                'assigned_to' => \App\Models\User::query()
+                    ->where('uuid', $this->input('assignee'))->value('id'),
+            ]);
+        }
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function rules(): array

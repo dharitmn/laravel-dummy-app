@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Central API consumed by the NativePHP mobile app.
+    'mobile_api' => [
+        'url' => env('MOBILE_API_BASE_URL', env('APP_URL', 'http://localhost')),
+        // Same API reached without leaving the host (browser previews of /mobile).
+        'internal_url' => env('MOBILE_API_INTERNAL_URL'),
+    ],
+
 ];

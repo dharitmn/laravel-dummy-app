@@ -89,7 +89,7 @@ php artisan test
 
 ## Mobile app (NativePHP)
 
-The mobile UI lives under `/mobile/*` (session auth inside the embedded app shell) with screens for login, dashboard, customers, projects, notifications, profile and settings. Device integrations use NativePHP v4 facades with graceful browser fallbacks:
+The mobile UI lives under `/mobile/*` with screens for login, dashboard, customers, projects, notifications, profile and settings. The app authenticates against the central API (Sanctum device token) and reads/writes all data through it, so the app and the web portal share one database — set `MOBILE_API_BASE_URL` in `.env` before building (it is baked into the APK). Device integrations use NativePHP facades with graceful browser fallbacks:
 
 - **Camera** → avatar capture (`Camera::getPhoto()` + `OnNative(PhotoTaken)`)
 - **Geolocation** → current position on Settings
@@ -108,6 +108,48 @@ php artisan native:release       # bump version for store builds
 ```
 
 App identity is set in `.env` (`NATIVEPHP_APP_ID`, `NATIVEPHP_APP_VERSION`, `NATIVEPHP_DEEPLINK_SCHEME`).
+
+### Android Debug Build
+
+> **Important:** your Laravel code ships inside a bundle that only `php artisan native:run android` regenerates. Run Gradle directly only to rebuild the native shell right after an artisan build — a Gradle-only build reuses the previously staged bundle, so PHP/Blade changes will not appear.
+
+1. Navigate to the Android directory:
+
+   ```bash
+   cd nativephp/android
+   ```
+
+2. Normal debug build:
+
+   ```bash
+   gradlew.bat assembleDebug
+   ```
+
+3. The generated APK is located at:
+
+   ```
+   nativephp/android/app/build/outputs/apk/debug/app-debug.apk
+   ```
+
+4. After installing an updated APK, force the new bundle to extract:
+
+   ```bash
+   adb shell pm clear com.itcc.dummy
+   ```
+
+**Troubleshooting Kotlin/Gradle daemon failures** — if the build fails with errors such as `Task :app:compileDebugKotlin FAILED` or `Daemon compilation failed`, reset the daemon and rebuild:
+
+```bash
+gradlew.bat --stop
+gradlew.bat clean
+gradlew.bat assembleDebug --no-daemon
+```
+
+If the issue still occurs, capture the full trace:
+
+```bash
+gradlew.bat assembleDebug --no-daemon --stacktrace
+```
 
 ## Deployment (web)
 

@@ -5,42 +5,78 @@ declare(strict_types=1);
 namespace App\Modules\Mobile\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Auth\Http\Requests\LoginRequest;
-use App\Modules\Auth\Services\AuthService;
+use App\Modules\Mobile\Support\ApiClient;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * The NativePHP shell embeds this same Laravel app, so the mobile UI
- * authenticates with the standard session guard — no token juggling.
+ * The mobile app authenticates against the central API with a Sanctum
+ * device token, so the app and the web portal share one database.
  */
 class MobileAuthController extends Controller
 {
-    public function __construct(protected AuthService $authService)
-    {
-    }
-
     public function create(): View|RedirectResponse
     {
-        return auth()->check()
+        return session()->has('mobile.token')
             ? redirect()->route('mobile.dashboard')
             : view('mobile.auth.login');
     }
 
-    public function store(LoginRequest $request): RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
-        $request->authenticate();
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
 
-        $request->session()->regenerate();
+        try {
+            $response = ApiClient::base()->post('auth/login', [
+                'email' => $credentials['email'],
+                'password' => $credentials['password'],
+                'device_name' => 'mobile-app',
+            ]);
+        } catch (\Throwable) {
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => 'Could not reach the server. Check your connection (is the ngrok tunnel running?).']);
+        }
 
-        activity('auth')->causedBy($request->user())->log('mobile_login');
+        if ($response->status() === 422) {
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => $response->json('message') ?? 'Invalid credentials.']);
+        }
+
+        if (! $response->successful()) {
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => 'Server error ('.$response->status().'). Try again.']);
+        }
+
+        $token = $response->json('data.token');
+
+        // Fetch the profile with permissions so views can gate buttons.
+        $me = ApiClient::base()->withToken($token)
+            ->get('auth/me', ['with_permissions' => 1])
+            ->json('data.user');
+
+        session([
+            'mobile.token' => $token,
+            'mobile.user' => $me,
+        ]);
+        session()->regenerate();
 
         return redirect()->route('mobile.dashboard');
     }
 
     public function destroy(): RedirectResponse
     {
-        $this->authService->logoutWeb();
+        rescue(fn () => ApiClient::authed()->post('auth/logout'), report: false);
+
+        session()->forget(['mobile.token', 'mobile.user']);
+        session()->invalidate();
+        session()->regenerateToken();
 
         return redirect()->route('mobile.login');
     }
