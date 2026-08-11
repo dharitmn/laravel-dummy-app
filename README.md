@@ -131,11 +131,13 @@ App identity is set in `.env` (`NATIVEPHP_APP_ID`, `NATIVEPHP_APP_VERSION`, `NAT
    nativephp/android/app/build/outputs/apk/debug/app-debug.apk
    ```
 
-4. After installing an updated APK, force the new bundle to extract:
+4. After installing an updated APK, clear the existing app data so the updated NativePHP bundle is extracted:
 
    ```bash
-   adb shell pm clear com.itcc.dummy
+   adb shell pm clear com.package.dummy
    ```
+
+   Replace `com.package.dummy` with your actual Android package name if it differs — for this project it is `com.new.dummy`, taken from `NATIVEPHP_APP_ID` in `.env`.
 
 **Troubleshooting Kotlin/Gradle daemon failures** — if the build fails with errors such as `Task :app:compileDebugKotlin FAILED` or `Daemon compilation failed`, reset the daemon and rebuild:
 
