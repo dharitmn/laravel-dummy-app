@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+-
+
+### Changed
+-
+
+### Fixed
+-
+
+## [1.1.0] - 2026-08-11
+
+### Added
+- Mobile create screens for customers and projects, with quick-action buttons on the mobile dashboard and list screens (permission-gated).
+- `POST /api/v1/profile/fcm-token` endpoint for storing device push tokens.
+- Project API accepts customer/assignee **UUIDs** (`customer`, `assignee`) alongside internal ids.
+- README: "Android Debug Build" section with Gradle troubleshooting and the `adb shell pm clear` update step.
+
+### Changed
+- **Mobile app now shares the web database**: all mobile screens consume the central `/api/v1` API with a Sanctum device token (`MOBILE_API_BASE_URL`, baked into the APK at build time) instead of the on-device SQLite database. The device database now only holds sessions/cache.
+- Mobile login exchanges credentials for an API token and caches the user's permissions for UI gating.
+- Browser previews of `/mobile/*` use `MOBILE_API_INTERNAL_URL` to avoid re-entrant requests through the ngrok tunnel (free-tier tunnels deadlock on loopback calls).
+
+### Fixed
+- `Route [login] not defined` on Android: the embedded PHP runtime fails on `glob()`, so module routes are now loaded from an explicit module list.
+- Mobile platform detection uses the `NATIVEPHP_PLATFORM` env var injected by the shell instead of an FFI call that can fail during boot.
+- `URL::forceScheme('https')` (added for ngrok) is skipped inside the NativePHP shell, which serves over `http://127.0.0.1`.
+- Baseline data (roles, permissions, settings, admin user) seeds via migration so first boot on a device produces a usable app.
+- Vite assets rebuilt to include mobile-only Tailwind classes (bottom tab bar layout).
+
+## [1.0.0] - 2026-08-05
+
+### Added
+- Laravel 13 modular architecture: Auth, Dashboard, User, RolePermission, Customer, Project, Notification, Settings and Mobile modules, each with controllers (Web/Api), service, repository, form requests, policies, resources and routes.
+- Web portal (Blade + Livewire 3 + Tailwind 4): dashboard, CRUD for users/roles/customers/projects, notifications, settings, profile with avatar upload, light/dark mode, search/filter/pagination tables.
+- REST API under `/api/v1` with Sanctum device-token auth, standardized JSON envelope (`success`, `message`, `data`, `meta`, `errors`) and UUID resource identifiers.
+- Role-based access control (spatie/laravel-permission) with `resource.action` permissions; roles: admin, manager, staff.
+- Activity logging (spatie/laravel-activitylog) for CRUD, auth events and settings changes.
+- Database notifications with project-assignment notification (mail + database, queued).
+- NativePHP Mobile app (Android): login, dashboard, customers, projects, notifications, profile, settings; camera avatar capture, geolocation, biometric app-lock, push enrollment.
+- MySQL schema with UUIDs, soft deletes, foreign keys, indexes; factories and seeders (roles, settings, admin/manager users, demo data).
+- Test suite: web/API auth, customer & project CRUD + policies, validation, UUID binding, notifications, settings service.
+- Stripe-ready billing via Laravel Cashier (keys pending).
+
+[Unreleased]: https://github.com/your-org/dummy/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/your-org/dummy/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/your-org/dummy/releases/tag/v1.0.0
