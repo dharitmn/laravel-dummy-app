@@ -1,6 +1,6 @@
 {
     "php": {
-        "version": "8.3.32",
+        "version": "8.5.11",
         "icu": false
     }
 }

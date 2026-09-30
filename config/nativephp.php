@@ -69,6 +69,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Deeplink Paths
+    |--------------------------------------------------------------------------
+    |
+    | Restrict which paths on the deeplink host open your app. By default the
+    | app claims the WHOLE domain, so every link to it — marketing pages, blog
+    | posts, anything you never routed — is taken away from the browser and
+    | dead-ends inside the app.
+    |
+    | List the path prefixes your app actually handles to claim only those:
+    |
+    |     'deeplink_paths' => ['/docs/', '/orders/'],
+    |
+    | On iOS this is already handled server-side by the `components` block of
+    | your apple-app-site-association file, so these values are Android-only:
+    | Android's assetlinks.json has no path component, which means the scoping
+    | has to live in the manifest instead. Keep the two lists in sync.
+    |
+    */
+
+    'deeplink_paths' => array_values(array_filter(
+        array_map('trim', explode(',', (string) env('NATIVEPHP_DEEPLINK_PATHS', ''))),
+        fn ($path) => $path !== '',
+    )),
+
+    /*
+    |--------------------------------------------------------------------------
     | Start URL
     |--------------------------------------------------------------------------
     |
@@ -79,6 +105,28 @@ return [
     */
 
     'start_url' => env('NATIVEPHP_START_URL', '/'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Appearance
+    |--------------------------------------------------------------------------
+    |
+    | Pins the app to a single interface style, for apps whose identity is
+    | fixed light or fixed dark. Theme tokens only cover surfaces YOU draw —
+    | the system's own chrome (Liquid Glass bars, sheets, keyboards, the
+    | window background behind the safe areas) follows the device unless it
+    | is locked here.
+    |
+    | Options: 'system' - Follow the device (default)
+    |          'dark'   - Always dark
+    |          'light'  - Always light
+    |
+    | iOS only for now: written to the Info.plist as UIUserInterfaceStyle at
+    | build time.
+    |
+    */
+
+    'appearance' => env('NATIVEPHP_APPEARANCE', 'system'),
 
     /*
     |--------------------------------------------------------------------------
@@ -147,6 +195,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Runtime Configuration
+    |--------------------------------------------------------------------------
+    |
+    | Controls how the PHP interpreter runs on device. In 'persistent' mode,
+    | PHP boots once and stays alive — subsequent requests dispatch through
+    | the running interpreter (~5-30ms instead of ~200-300ms). In 'classic'
+    | mode, each request does a full php_embed_init/shutdown cycle. Falls
+    | back to 'classic' mode if persistent boot fails.
+    |
+    | reset_instances:        Clear resolved facade instances between dispatches
+    | gc_between_dispatches:  Run gc_collect_cycles() between dispatches
+    |
+    */
+
+    'runtime' => [
+        'mode' => env('NATIVEPHP_RUNTIME_MODE', 'persistent'),
+        'reset_instances' => true,
+        'gc_between_dispatches' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Environment Keys to Clean Up
     |--------------------------------------------------------------------------
     |
@@ -185,21 +255,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Runtime Configuration
+    | FPS Overlay
     |--------------------------------------------------------------------------
     |
-    | Controls the persistent PHP runtime behavior. In 'persistent' mode,
-    | Laravel boots once and the kernel is reused across requests (~5-30ms
-    | per dispatch instead of ~200-300ms). Falls back to 'classic' mode
-    | (full init/shutdown per request) if persistent boot fails.
+    | When true, shows a small dev overlay in the top-trailing corner with
+    | live FPS / p99 frame time / jank count. Useful for spotting jank
+    | during development. Default off so production users never see it.
+    | Toggle via `NATIVEPHP_FPS_OVERLAY=true` in `.env`.
     |
     */
-
-    'runtime' => [
-        'mode' => 'persistent', // 'classic' or 'persistent'
-        'reset_instances' => true,
-        'gc_between_dispatches' => false,
-    ],
+    'fps_overlay' => env('NATIVEPHP_FPS_OVERLAY', false),
 
     'android' => [
         'gradle_jdk_path' => env('NATIVEPHP_GRADLE_PATH'),
@@ -220,6 +285,9 @@ return [
         | target_sdk:  The SDK version your app is designed and tested for
         |
         */
+        'compile_sdk' => env('NATIVEPHP_ANDROID_COMPILE_SDK', 36),
+        'min_sdk' => env('NATIVEPHP_ANDROID_MIN_SDK', 33),
+        'target_sdk' => env('NATIVEPHP_ANDROID_TARGET_SDK', 36),
 
         /*
         |--------------------------------------------------------------------------
@@ -381,6 +449,29 @@ return [
         'api_key_id' => env('APP_STORE_API_KEY_ID'),
         'api_issuer_id' => env('APP_STORE_API_ISSUER_ID'),
         'app_name' => env('APP_STORE_APP_NAME'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Responsive Breakpoints
+    |--------------------------------------------------------------------------
+    |
+    | Min-width thresholds (points on iOS, dp on Android) behind the `sm:`,
+    | `md:`, `lg:` class prefixes on native elements. Mobile-first like
+    | Tailwind: `md:flex-row` applies from 768 up. Resolved natively against
+    | the live window width, so screens re-flow on rotation and Split View.
+    | `medium` / `expanded` mirror Material's window size classes. Leave
+    | empty to use the defaults shown here.
+    |
+    */
+    'breakpoints' => [
+        'sm' => 640,
+        'medium' => 600,
+        'md' => 768,
+        'expanded' => 840,
+        'lg' => 1024,
+        'xl' => 1280,
+        '2xl' => 1536,
     ],
 
     /*
