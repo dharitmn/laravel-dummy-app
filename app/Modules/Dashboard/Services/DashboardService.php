@@ -9,10 +9,15 @@ use App\Modules\Customer\Enums\CustomerStatus;
 use App\Modules\Customer\Models\Customer;
 use App\Modules\Project\Enums\ProjectStatus;
 use App\Modules\Project\Models\Project;
+use App\Modules\Report\Services\SalesReportService;
 use Spatie\Activitylog\Models\Activity;
 
 class DashboardService
 {
+    public function __construct(protected SalesReportService $sales)
+    {
+    }
+
     /**
      * Aggregate the numbers shown on both the web dashboard and mobile home.
      * CRM numbers are null for users who may not see customers or projects (for
@@ -49,6 +54,8 @@ class DashboardService
                 ->whereNotIn('status', [ProjectStatus::Completed, ProjectStatus::Cancelled])
                 ->count(),
             'users_total' => $user->can('users.view') ? User::query()->count() : null,
+            // Today's orders and fulfilment queue (Phase 5); null without orders.view.
+            'commerce' => $user->can('orders.view') ? $this->sales->today() : null,
         ];
     }
 

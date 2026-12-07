@@ -106,6 +106,7 @@ class ModuleServiceProvider extends ServiceProvider
         'Order',
         'Payment',
         'Project',
+        'Report',
         'RolePermission',
         'Settings',
         'Shipping',
