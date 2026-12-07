@@ -62,6 +62,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(120)->by($request->user()?->id ?: $request->ip());
         });
 
+        // Coupon checks, per shopper, so codes cannot be guessed quickly.
+        RateLimiter::for('coupon', function (Request $request) {
+            return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
+        });
+
         // Shopper password reset requests and submissions (public endpoints).
         RateLimiter::for('password-reset', function (Request $request) {
             return Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip());

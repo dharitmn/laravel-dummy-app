@@ -31,4 +31,9 @@ return [
     // Online payment gateway driver: razorpay or fake (tests and local development).
     'payment_gateway' => env('SHOP_PAYMENT_GATEWAY', 'razorpay'),
 
+    // ShippingProvider class for each shipping_methods.driver value (decision D6).
+    'shipping_drivers' => [
+        'flat' => App\Modules\Shipping\Providers\FlatRateProvider::class,
+    ],
+
 ];

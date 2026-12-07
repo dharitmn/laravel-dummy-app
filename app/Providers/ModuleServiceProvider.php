@@ -25,6 +25,8 @@ use App\Modules\Inventory\Policies\InventoryPolicy;
 use App\Modules\Project\Models\Project;
 use App\Modules\Project\Policies\ProjectPolicy;
 use App\Modules\RolePermission\Policies\RolePolicy;
+use App\Modules\Shipping\Models\ShippingMethod;
+use App\Modules\Shipping\Policies\ShippingMethodPolicy;
 use App\Modules\User\Policies\UserPolicy;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Support\Facades\Event;
@@ -52,6 +54,7 @@ class ModuleServiceProvider extends ServiceProvider
         Product::class => ProductPolicy::class,
         Inventory::class => InventoryPolicy::class,
         ShopperAddress::class => ShopperAddressPolicy::class,
+        ShippingMethod::class => ShippingMethodPolicy::class,
     ];
 
     public function register(): void
@@ -81,14 +84,17 @@ class ModuleServiceProvider extends ServiceProvider
         'Auth',
         'Cart',
         'Catalog',
+        'Checkout',
         'Customer',
         'Dashboard',
         'Inventory',
+        'Marketing',
         'Mobile',
         'Notification',
         'Project',
         'RolePermission',
         'Settings',
+        'Shipping',
         'User',
         'Wishlist',
     ];

@@ -87,11 +87,29 @@ class RolePermissionSeeder extends Seeder
         'product-manager' => ['inventory.view'],
     ];
 
+    /** Phase 4: commerce engine. */
+    public const COMMERCE_PERMISSIONS = [
+        'shipping_methods' => ['view', 'create', 'update', 'delete'],
+        'orders' => ['view', 'update', 'cancel'],
+        'refunds' => ['create'],
+    ];
+
+    /**
+     * Order managers run fulfilment and may refund; shipping charges are a pricing
+     * decision, so they only see shipping methods. Support can look orders up
+     * (decision A16).
+     */
+    public const COMMERCE_ROLE_PERMISSIONS = [
+        'order-manager' => ['shipping_methods.view', 'orders.view', 'orders.update', 'orders.cancel', 'refunds.create'],
+        'support' => ['orders.view'],
+    ];
+
     public function run(): void
     {
         $this->grant(self::CORE_PERMISSIONS, self::CORE_ROLE_PERMISSIONS);
         $this->grant(self::CATALOG_PERMISSIONS, self::CATALOG_ROLE_PERMISSIONS);
         $this->grant(self::INVENTORY_PERMISSIONS, self::INVENTORY_ROLE_PERMISSIONS);
+        $this->grant(self::COMMERCE_PERMISSIONS, self::COMMERCE_ROLE_PERMISSIONS);
     }
 
     /**
