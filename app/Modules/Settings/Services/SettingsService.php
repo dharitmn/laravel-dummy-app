@@ -10,17 +10,24 @@ use Illuminate\Support\Facades\Cache;
 
 class SettingsService
 {
-    protected const CACHE_KEY = 'app_settings';
+    /**
+     * Cached as a plain array: config/cache.php sets serializable_classes to false, so a
+     * cached object (such as a Collection) would come back as __PHP_Incomplete_Class from
+     * the database or file store. The key changed from "app_settings" when this was
+     * fixed, so entries written by the old code are never read.
+     */
+    protected const CACHE_KEY = 'app_settings.v2';
 
     /**
      * All settings as key => typed value, cached until the next write.
      */
     public function all(): Collection
     {
-        return Cache::rememberForever(self::CACHE_KEY, function () {
+        return collect(Cache::rememberForever(self::CACHE_KEY, function () {
             return Setting::query()->get()
-                ->mapWithKeys(fn (Setting $setting) => [$setting->key => $setting->typedValue()]);
-        });
+                ->mapWithKeys(fn (Setting $setting) => [$setting->key => $setting->typedValue()])
+                ->all();
+        }));
     }
 
     public function get(string $key, mixed $default = null): mixed
