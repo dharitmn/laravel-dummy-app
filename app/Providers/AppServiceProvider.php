@@ -57,6 +57,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->ip());
         });
 
+        // Public catalog browsing (storefront and customer app).
+        RateLimiter::for('catalog', function (Request $request) {
+            return Limit::perMinute(120)->by($request->user()?->id ?: $request->ip());
+        });
+
         // Shopper password reset requests and submissions (public endpoints).
         RateLimiter::for('password-reset', function (Request $request) {
             return Limit::perMinute(5)->by(strtolower((string) $request->input('email')).'|'.$request->ip());
