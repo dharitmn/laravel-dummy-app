@@ -78,7 +78,7 @@ The main suite (72 tests) covers staff and shopper auth, token audiences, staff 
 
 ## API overview (Sanctum bearer token)
 
-Staff endpoints live under **`/api/v1/admin`** (also served at the legacy `/api/v1` paths until Phase 4) and need a token with the `staff` ability. Shopper endpoints (`/api/v1/register`, `/login`, `/logout`, `/me`) need a `shopper` token. Full specification: `docs/ecommerce/API_DOCUMENTATION.md`.
+Staff endpoints live under **`/api/v1/admin`** and need a token with the `staff` ability. Shopper endpoints live under `/api/v1` (account, catalog, cart, wishlist, checkout, orders, payments); the ones that need login take a `shopper` token. Full specification: `docs/ecommerce/API_DOCUMENTATION.md`.
 
 | Staff endpoint (prefix `/api/v1/admin`) | Notes |
 | --- | --- |

@@ -4,6 +4,58 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-07 — Phase 4: commerce engine and customer API (branch `feature/ecommerce-phase-4`)
+
+Commits: `add95fe` (4.1 account), `1986d11` (4.2 catalog API), `1657506` (4.3 cart and
+wishlist), `8c66ff4` (4.4 shipping, coupons, GST, quote), `401021b` (4.5 order placement),
+`bc79d61` (4.6 payments), `2aa34d5` (4.7 order lifecycle), plus the review fixes and docs
+commit.
+
+- **Account.** Profile, password change, shopper password reset with its own notification
+  and `shop.password_reset_url` (K18 resolved), address book with GST state codes. The
+  legacy unprefixed staff API mount was removed early (it shadowed
+  `PUT /api/v1/profile/password`); staff tests moved to `/api/v1/admin`.
+- **Catalog API.** Home, categories, brands, products with filters, search and detail, on
+  `Product::visible()` with only active variants and active HSN codes.
+- **Cart and wishlist.** Guest carts with a hashed token, merge on login and register,
+  daily prune; carts never store prices or reserve stock (A19).
+- **Pricing.** Shipping methods (admin screens under `/shipping-methods`, Sales sidebar
+  section), coupons, `TaxService` and `PricingService`; quote endpoint (A18).
+- **Orders.** Idempotent placement with cart and inventory locks; `StockService` gained
+  reserve, release, sell and restock for orders. Lifecycle service, shipments, cash
+  recorded on delivery, cancellation and returns with stock and refunds; staff order API
+  with partial refunds; shopper cancel; notifications (A16).
+- **Payments.** Gateway contract, Razorpay and fake drivers, intent, server-side verify,
+  signed webhooks with a unique event ledger and a queued job, automatic refund of late or
+  double payments, `orders:expire-unpaid` every five minutes, idempotent refunds (A17).
+- **Permissions.** `shipping_methods.*`, `orders.view/update/cancel`, `refunds.create`,
+  granted additively (D7) to order-manager and support.
+- **Fixes during the phase.** A per-request memo in an injected service leaked between
+  requests (Laravel reuses controller instances); a lock timeout at checkout now answers
+  "try again" instead of a 500.
+- **Fixes from the documentation review** (found while checking the docs against the
+  code, with regression tests in `ApiEdgeCasesTest`): the staff refund key could exceed
+  the 64-character column (now hashed); another shopper's address answered 404 without the
+  envelope; rule errors redirected when the client sent no `Accept` header; the cart showed
+  `mrp: "0.00"` instead of null; coupon codes saved in lower case could never match (now
+  stored upper case); the fake webhook answered 500 in production (now 404); verify said
+  "Payment not completed." for a payment that was taken after the order closed (it now
+  says the payment is being refunded).
+- **Mistake, recorded as K27.** Running `migrate:fresh --env=testing --database=sqlite`
+  created and wiped a SQLite file `dummy` in the project root. The MySQL dev database was
+  untouched (checked), and the file was deleted.
+- **Tests.** Main suite 176 → 281 at 4.7, 287 with the review fixes. MySQL suite 9 → 12 (checkout waits for a locked
+  inventory row; the second buyer of the last units is refused).
+- **Local dev database.** Applied migrations `400001`–`400009` to `dummy`; CRM data
+  unchanged. Smoke-tested over HTTP on `dummy.test` (20 checks) with a temporary shopper,
+  staff account and product, then removed every row they created and restored the store
+  state setting. Expected log lines: Razorpay not configured (no keys on this machine).
+- **New known issues.** K27–K34. **Decisions.** A16–A19.
+- **Merged.** The owner merged the branch through pull request #4 (merge commit `049f057`)
+  while the last test run was going, so the review fixes and docs commit went to a
+  follow-up branch, `feature/ecommerce-phase-4-wrapup`, for a second pull request.
+- **Tests at the end.** Main suite 287 passed, MySQL suite 12 passed.
+
 ## 2026-12-07 — Phase 3: inventory (branch `feature/ecommerce-phase-3`)
 
 Commits: `28c8bc7` (inventory, 3.1–3.7), plus the docs commit. Earlier in the session:

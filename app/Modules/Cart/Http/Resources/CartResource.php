@@ -53,7 +53,7 @@ final class CartResource
             'label' => $line->variant?->label(),
             'quantity' => $line->quantity(),
             'unit_price' => $line->variant ? self::money($line->unitPricePaise()) : null,
-            'mrp' => $line->variant ? number_format((float) $line->variant->mrp, 2, '.', '') : null,
+            'mrp' => $line->variant?->mrp !== null ? number_format((float) $line->variant->mrp, 2, '.', '') : null,
             'line_total' => $line->variant ? self::money($line->lineTotalPaise()) : null,
             'in_stock' => $line->available > 0,
             'max_quantity' => $line->maxQuantity,

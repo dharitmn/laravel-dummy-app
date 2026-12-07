@@ -4,15 +4,15 @@ Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blo
 Only tick an item when the code exists, tests pass and the docs describe it.
 Decision references (D1–D7, A1–A15) point to `DECISIONS.md`.
 
-Last updated: 2026-12-07 (Phases 2 and 3 merged into `master` through pull requests #2 and
-#3; Phase 4 awaits the owner's go-ahead).
+Last updated: 2026-12-07 (Phase 4 merged into `master` through pull request #4; its review
+fixes and documentation are on `feature/ecommerce-phase-4-wrapup`, awaiting merge).
 
 ## Test suites
 
 | Suite | Command | Status 2026-12-07 |
 | --- | --- | --- |
-| Main (SQLite in memory) | `php artisan test` | 176 passed |
-| MySQL (database `dummy_testing`) | `composer test-mysql` | 9 passed |
+| Main (SQLite in memory) | `php artisan test` | 287 passed (wrap-up branch) |
+| MySQL (database `dummy_testing`) | `composer test-mysql` | 12 passed |
 
 ## Existing functionality (pre-transformation, working)
 
@@ -23,7 +23,7 @@ Last updated: 2026-12-07 (Phases 2 and 3 merged into `master` through pull reque
 - [x] Staff users and roles management, permission matrix
 - [x] Notifications (database + mail), header bell
 - [x] Settings (typed key/value)
-- [x] Staff REST API (now under `/api/v1/admin`, legacy `/api/v1` until Phase 4)
+- [x] Staff REST API (under `/api/v1/admin`; the legacy `/api/v1` mount was removed in Phase 4.1)
 - [x] Staff mobile app (NativePHP 4.6.1, WebView boot mode), camera avatar (to be replaced, D4)
 - [x] Laravel Telescope for local development (never registered inside the mobile shell)
 
@@ -140,22 +140,62 @@ not merged yet and inventory needs `product_variants`). Merged after Phase 2.
 Not in Phase 3 (by plan): reservations, sales, cancellations and returns (Phase 4, through
 `StockService`); a warehouse management screen (K24); a staff inventory API.
 
-## Phase 4 — Commerce engine and customer API
+## Phase 4 — Commerce engine and customer API  `[x] complete and merged 2026-12-07`
 
-- [ ] Shopper profile and addresses (with GST state code and optional GSTIN)
-- [ ] Shopper password reset endpoints with their own notification (K18)
-- [ ] Cart (guest and shopper, merge on login) and wishlist
-- [ ] GST `TaxService` (CGST+SGST or IGST), flat-rate shipping, coupon engine
-- [ ] Public catalog API (home, categories, products, search) on `Product::visible()`
-- [ ] Checkout quote and order placement with stock locking and idempotency key; sells only
-      visible products, active variants and active HSN codes (K22)
-- [ ] Payment gateway contract; `fake`, `razorpay` and `cod` drivers (Stripe later, D3)
-- [ ] Razorpay order creation, signature verification, webhooks with event ledger, refunds
-- [ ] Order lifecycle, cancellation, returns; shipments
-- [ ] Customer API endpoints (see `API_DOCUMENTATION.md`); legacy unprefixed staff routes removed
-- [ ] Tests: cart, coupons, GST calculation (intra and inter state), checkout totals,
-      order creation, payment verification, duplicate webhooks, cancellation, refunds,
-      data isolation, API auth
+Branch: `feature/ecommerce-phase-4`, from `master` after the Phase 2 and 3 merges.
+Rules in decisions A16 (orders), A17 (payments), A18 (pricing and GST) and A19 (carts).
+
+- [x] 4.1 Shopper profile, password change, password reset with its own notification and
+      URL (resolves K18), address book with GST state codes and optional GSTIN; legacy
+      unprefixed staff API mount removed — `add95fe`
+- [x] 4.2 Public catalog API: home, categories, brands, products with filters, search,
+      product by slug; only visible products, active variants and active HSN codes (K22) —
+      `1986d11`
+- [x] 4.3 Cart (guest token and shopper, merge on login and register, daily prune of
+      expired guest carts) and wishlist — `1657506`
+- [x] 4.4 Shipping methods (flat rate, free-over amount, cash on delivery flag; admin
+      screens under `/shipping-methods`), coupons, `TaxService` (CGST + SGST or IGST,
+      inclusive or exclusive prices, GST on shipping by setting), checkout quote; commerce
+      permissions granted additively (D7, migration `400005`) — `8c66ff4`
+- [x] 4.5 Order placement: idempotency key, cart and inventory row locks, cash on delivery
+      sells stock, online payment reserves it, coupon use recorded under lock, order
+      confirmation notification — `401021b`
+- [x] 4.6 Payments: gateway contract, Razorpay and fake drivers, intent and server-side
+      verification, signed webhooks with an event ledger and queued processing, automatic
+      refund of late or second payments, unpaid-order expiry every five minutes, refunds
+      with idempotency keys — `bc79d61`
+- [x] 4.7 Order lifecycle: staff status changes, shipments with tracking, cash recorded on
+      delivery, cancellation by shopper or staff with stock and refunds, returns; staff
+      order API with filters and partial refunds; status notifications; checkout answers
+      "try again" on lock timeouts — `2aa34d5`
+- [x] 4.8 Tests: account, catalog API, cart, wishlist, coupons, GST intra and inter state,
+      quote totals, order placement and idempotency, payment verification, duplicate and
+      out-of-order webhooks, expiry, refunds, cancellation, returns, permissions, data
+      isolation (main suite 176 → 287 with the review fixes); MySQL suite 9 → 12 (checkout waits for a locked
+      inventory row and refuses stock sold meanwhile; Phase 4 tables)
+- [x] 4.8 Docs: decisions A16–A19, API documentation, database schema, architecture, known
+      issues K27–K34
+- [x] Migrations applied to the local dev database `dummy`; CRM data unchanged (2 users,
+      26 customers, 38 projects). Smoke-tested over HTTP on `dummy.test` (20 checks: shopper
+      registration, address, product, cart, quote, cash on delivery checkout and replay,
+      staff login, order list, staff-only access, processing → packed → shipped →
+      delivered with cash recorded, refused late cancellation, online checkout, intent
+      refused cleanly without Razorpay keys, cancellation releasing the reservation, webhook
+      signature and gateway checks), then every test row removed and the store state
+      setting restored
+- [x] Owner review and merge into `master` via pull request #4 (merge commit `049f057`,
+      code 4.1–4.7)
+- [x] Review fixes found while documenting the API (staff refund key length, address 404
+      envelope, JSON errors without an `Accept` header, cart MRP, coupon code case, fake
+      webhook in production, verify message for late payments), with regression tests in
+      `ApiEdgeCasesTest`, plus all Phase 4 documentation — branch
+      `feature/ecommerce-phase-4-wrapup`
+- [ ] Owner merges `feature/ecommerce-phase-4-wrapup`
+
+Not in Phase 4 (by plan or recorded as known issues): the `/banners` endpoint and coupon
+admin screens (K30, Phase 5); order, payment and refund admin screens (K33, Phase 5); GST
+tax invoices (Phase 5); Razorpay test-mode run with real test keys (K31); partial returns,
+split shipments and cash refunds (K29).
 
 ## Phase 5 — Admin sales operations and dashboard
 

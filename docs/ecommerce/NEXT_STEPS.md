@@ -1,64 +1,71 @@
 # Next steps
 
-Last updated: 2026-12-07, after the Phase 2 and 3 merges. Rewrite this file at the end of every
+Last updated: 2026-12-07, at the end of Phase 4. Rewrite this file at the end of every
 session.
 
 ## Current position
 
-- Phases 0–3 are merged into `master`: Phase 2 (catalog) through pull request #2
-  (`bbcd69c`), Phase 3 (inventory) through pull request #3 (`86fb479`). `master` matches the
-  reviewed branches.
-- Main suite: 176 tests passing. MySQL suite (`composer test-mysql`): 9 tests passing.
-- The local dev database `dummy` has every migration applied. Catalog and stock tables are
-  empty.
-- Phase 4 has not started. The owner gives the go-ahead for each phase.
+- Phases 0–3 are merged into `master` (pull requests #1–#3).
+- Phase 4 (commerce engine and customer API) code, commits `add95fe` (4.1) to `2aa34d5`
+  (4.7), is merged into `master` through pull request #4 (merge commit `049f057`).
+- The owner merged before the last commit was pushed: the review fixes (seven small bugs
+  found while documenting the API, with tests) and all Phase 4 documentation are on
+  `feature/ecommerce-phase-4-wrapup`, branched from the merged `master`. **Not merged yet.**
+- Main suite: 287 tests passing on the wrap-up branch. MySQL suite: 12 passing.
+- The local dev database `dummy` has every Phase 4 migration applied. Commerce tables are
+  empty (the smoke-test rows were removed).
+- Phase 5 has not started. The owner gives the go-ahead for each phase.
 
-## Next task 1 — server steps after the Phase 2 and 3 merges (owner)
+## Next task 1 — owner: merge the Phase 4 wrap-up, then set up servers
 
-1. On each server: `git pull`, `php artisan migrate`, `npm run build` (new Tailwind
-   classes) and `php artisan storage:link` if it was never run.
-2. Run a queue worker (`php artisan queue:work`) so low-stock alerts are delivered (K26).
-3. An admin adds the store's HSN codes under Catalog → HSN codes before products are
-   created, and checks the low-stock threshold under Settings → Inventory.
-4. Still open from Phase 1: nobody holds super-admin until the owner runs
-   `php artisan staff:grant-super-admin <email>` on each server.
+1. Open a pull request from `feature/ecommerce-phase-4-wrapup` into `master`
+   (`https://github.com/dharitmn/laravel-dummy-app/compare/master...feature/ecommerce-phase-4-wrapup`;
+   `gh` is not installed on the development machine), review, merge. No migrations in it.
+2. After the merge, on each server: `git pull`, `php artisan migrate`, run
+   `php artisan queue:work` and a cron entry for `php artisan schedule:run` every minute
+   (webhooks, order mail and unpaid-order expiry need both, K28).
+3. Store setup before taking orders: set the seller state under Settings (checkout is
+   refused until it is set), decide `tax.shipping_gst_rate` (empty means shipping is not
+   taxed, A18), check the cash on delivery settings, and create at least one shipping
+   method under Sales → Shipping methods.
+4. Razorpay (K31): put the **test** keys in `.env` (`RAZORPAY_KEY_ID`,
+   `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `SHOP_PAYMENT_GATEWAY=razorpay`),
+   register the webhook URL and events, turn on automatic capture, then run one paid, one
+   failed and one refunded test payment. Never commit keys.
 
-Questions for the owner (not blocking): should deleting a variant that still has stock be
-refused (K25)? Is view-only stock access for product managers right (A15)?
+Questions for the owner (not blocking Phase 5):
+- Returns are whole-order and cash refunds are handled outside the system (K29). Is that
+  acceptable for launch, or should Phase 5 build line-level returns?
+- GST invoice number format (needed for Phase 5): ask the store's accountant.
+- Still open from earlier phases: K25 (deleting a variant that has stock), view-only stock
+  for product managers (A15), the first super-admin (`php artisan staff:grant-super-admin`).
 
-## Next task 2 — Phase 4 (commerce engine and customer API), after the owner's go-ahead
+## Next task 2 — Phase 5 (admin sales operations and dashboard), after the go-ahead
 
-Phase 4 is large; build and commit it in this order, each step with tests. Read
-`API_DOCUMENTATION.md` (customer endpoints), `DATABASE_SCHEMA.md` Part 2 and decisions A6,
-A7, D3 and D6 first.
+Read `DECISIONS.md` A16–A19 and `API_DOCUMENTATION.md` (staff order endpoints) first.
+Admin screens are Livewire and must call the existing services (`OrderLifecycleService`,
+`RefundService`, `CouponService`, `ShippingService`); no business logic in components.
 
-1. `git checkout -b feature/ecommerce-phase-4 master`.
-2. Shopper profile and addresses (state code from `config('india.gst_states')`, optional
-   GSTIN); shopper password reset endpoints with their own notification (K18).
-3. Public catalog API on `Product::visible()`: home, categories, products, product detail,
-   search. Show only active variants and products with an active HSN code (K22).
-4. Cart (guest token and shopper, merge on login) and wishlist. Carts never reserve stock.
-5. `TaxService` (CGST + SGST intra-state, IGST inter-state, rates from `hsn_codes`, prices
-   inclusive or exclusive per `tax.prices_include_gst`), flat-rate `shipping_methods`,
-   coupon engine. Never hardcode a rate or charge.
-6. Checkout quote and order placement with an idempotency key. Add to `StockService` a
-   method that locks several inventory rows in ascending ID order and writes `sale` or
-   `reservation` movements with the order as `reference` (A7, A15).
-7. Payment gateway contract with `fake`, `cod` and `razorpay` drivers. Razorpay test keys
-   come from the owner and live only in `.env`; tests use the fake driver. Signature
-   verification, webhooks with an event ledger (unique event IDs), refunds; a scheduled job
-   releases expired reservations.
-8. Order lifecycle, cancellation (stock back through `StockService`), returns, shipments.
-9. Remove the legacy unprefixed staff API mount (Phase 1 note in `API_DOCUMENTATION.md`).
-10. Permissions for orders and payments as a new constant pair plus one grant migration (D7).
-11. Tests: cart, coupons, GST intra and inter state, checkout totals, order creation,
-    payment verification, duplicate webhooks, cancellation, refunds, data isolation, API
-    auth; concurrent checkout of the last unit in the MySQL suite.
+1. `git checkout -b feature/ecommerce-phase-5 master` (after the wrap-up branch is merged).
+2. Orders screen: list with the same filters as `GET /api/v1/admin/orders`, order page with
+   items, GST breakdown, addresses, payments, refunds, shipment, history; actions for
+   status, cancel, return and refund with the existing permissions. Highlight failed
+   refunds (K32).
+3. Shopper customers screen (read-only list and detail with orders and addresses).
+4. Coupons admin (create, edit, deactivate, usage) — new `coupons.*` permissions as a
+   constant pair plus one grant migration (D7); marketing role gets them. Banners and
+   featured products with the public `/banners` endpoint (K30).
+5. GST tax invoices with sequential numbering, after the owner confirms the format (D6).
+6. Commerce dashboard: revenue, orders by status, top products, low stock.
+7. CRM web retirement (D1): back up CRM tables, `crm.web_enabled` flag, hide CRM
+   navigation and widgets, document the rollback.
+8. Consider K34 (stop logging rule refusals as errors) while touching exception handling.
+9. Tests for every screen's permission checks and the CRM flag on and off.
 
-Every migration must run on MySQL and SQLite.
+Every migration must run on MySQL and SQLite. Never run `migrate:fresh` by hand (K27).
 
 ## Before ending the next session
 
 Update `IMPLEMENTATION_STATUS.md`, this file and `CHANGELOG.md`; commit code and docs
-together; push the branch to `origin` and open a pull request for review (or give the owner
-the GitHub compare link if `gh` is not installed).
+together; push the branch to `origin` and give the owner the compare link for the pull
+request.

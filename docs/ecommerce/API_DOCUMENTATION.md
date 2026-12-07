@@ -2,7 +2,10 @@
 
 Base path: `/api/v1`. Authentication: Sanctum bearer token
 (`Authorization: Bearer <token>`). Request and response bodies are JSON; send
-`Accept: application/json`.
+`Accept: application/json` on every request. Every path under `/api/` answers errors as
+JSON even without it.
+
+Verified against the routes (`php artisan route:list --path=api/v1`) on 2026-12-07.
 
 ## Response envelope (`App\Modules\Shared\Concerns\ApiResponses`)
 
@@ -13,7 +16,7 @@ Success:
 ```
 
 Paginated success adds `meta` with `current_page`, `last_page`, `per_page` and `total`.
-There is no `links` block.
+There is no `links` block. Delete endpoints answer 200 with `data: null`.
 
 Errors:
 
@@ -22,7 +25,28 @@ Errors:
 | 401 | `{ "success": false, "message": "Unauthenticated.", "errors": null }` |
 | 403 | `{ "success": false, "message": "<reason>", "errors": null }` |
 | 404 | `{ "success": false, "message": "Resource not found.", "errors": null }` |
-| 422 | Laravel validation format: `{ "message": "...", "errors": { "field": ["..."] } }` |
+| 422 validation | Laravel format: `{ "message": "...", "errors": { "field": ["..."] } }` |
+| 422 business rule | `{ "success": false, "message": "<reason for the user>", "errors": null }` |
+| 429 | Laravel default: `{ "message": "Too Many Attempts." }` |
+
+- A **business rule** error is any exception extending
+  `App\Modules\Shared\Exceptions\BusinessRuleViolation` (`CartRuleViolation`,
+  `CheckoutRuleViolation`, `CouponRuleViolation`, `OrderRuleViolation`,
+  `PaymentRuleViolation`, `ShippingRuleViolation`, `WishlistRuleViolation`, and the catalog
+  and inventory ones). Its `message` is written for the shopper and can be shown as is.
+- Another shopper's order, or an unknown one, answers 404 with the envelope above.
+- Another shopper's address, or an unknown one, answers 404 with the envelope too.
+
+## Money and identifiers
+
+- Amounts are strings with two decimals in INR (for example `"1499.00"`). The one
+  exception is `amount` in the payment intent, which is an integer in paise because the
+  gateway widget expects paise.
+- Services compute in integer paise; the database stores `decimal(12,2)`.
+- The client never sends prices or totals. The server prices the cart on every read,
+  every quote and again under lock when the order is placed.
+- Public identifiers (`id` fields, path parameters) are UUIDs. Products are also reachable
+  by slug, categories and brands by slug, shipping methods by code.
 
 ## Tokens and audiences (built in Phase 1)
 
@@ -40,11 +64,14 @@ Errors:
 
 ## Part 1 — Staff API (built)
 
-Served under **`/api/v1/admin`** (route names `api.admin.*`). Until Phase 4 the same
-routes are also served at the legacy unprefixed `/api/v1` paths (route names `api.*`)
-for staff app builds already installed on phones. The current staff app uses `/admin`.
+Served under **`/api/v1/admin`** only (route names `api.admin.*`), from each module's
+`routes/api.php`. The legacy unprefixed `/api/v1` staff mount was removed in Phase 4
+(`ModuleServiceProvider::loadStaffApiRoutes`): `/api/v1` belongs to the shopper API, and
+old staff paths such as `/api/v1/auth/me` now answer 404.
+
 All except login and forgot-password require a staff token. Rate limiters: `login` (5 per
-minute per email and IP) on login, `6,1` on forgot-password, `api` overall.
+minute per email and IP) on login, `6,1` on forgot-password. The other staff routes have no
+rate limiter (the `api` middleware group only substitutes route bindings).
 
 | Method | Path (after `/api/v1/admin`) | Name | Permission / notes |
 | --- | --- | --- | --- |
@@ -62,6 +89,12 @@ minute per email and IP) on login, `6,1` on forgot-password, `api` overall.
 | PATCH | /notifications/{id}/read | notifications.read | |
 | POST | /notifications/read-all | notifications.read-all | |
 | DELETE | /notifications/{id} | notifications.destroy | |
+| GET | /orders | orders.index | `orders.view`. Paginated `StaffOrderResource`. Query below |
+| GET | /orders/{uuid} | orders.show | `orders.view` |
+| POST | /orders/{uuid}/status | orders.status | `orders.update`; `orders.cancel` when the target is `cancelled`; also `refunds.create` when the target is `returned` and the order has an online payment |
+| POST | /orders/{uuid}/cancel | orders.cancel | `orders.cancel` |
+| POST | /orders/{uuid}/return | orders.return | `orders.update`, plus `refunds.create` unless `refund` is false |
+| POST | /orders/{uuid}/refunds | orders.refunds.store | `refunds.create`. Needs an `Idempotency-Key` header |
 | GET | /permissions | permissions.index | `roles.view` |
 | GET, POST | /roles | roles.index / store | `roles.*` |
 | GET, PUT/PATCH, DELETE | /roles/{role} | roles.show / update / destroy | `super-admin` and `admin` roles cannot be changed or deleted |
@@ -72,24 +105,69 @@ minute per email and IP) on login, `6,1` on forgot-password, `api` overall.
 | POST | /profile/fcm-token | profile.fcm-token | stores device push token |
 | GET, PUT | /settings | settings.index / update | `settings.view` / `settings.update`. Store, tax and payment keys are validated (GSTIN format, state code, non-negative numbers); `inventory.low_stock_threshold` must be a whole number from 0 (Phase 3) |
 
-There is no staff catalog API yet: the catalog is managed in the admin web screens
-(`/catalog/*`, Phase 2). Catalog services already return 422 JSON envelopes for rule
-violations, so API endpoints can be added on the same services when needed. The same holds
-for inventory (Phase 3): stock is managed in the admin web screens (`/inventory/*`), and
-`InventoryRuleViolation` returns the same 422 envelope. The staff `GET /dashboard` response
-is unchanged; the low-stock counts appear on the web dashboard only.
+### Staff orders (Phase 4, `StaffOrderController`)
 
-Planned: **Phase 4** removes the legacy unprefixed mount. **Phase 7** switches off the CRM
-endpoints with `crm.api_enabled=false` (D1).
+Every order endpoint answers with `StaffOrderResource`: the shopper's `OrderResource`
+(see Part 2) plus `payment_gateway` (stored gateway name or `cod`), `customer`
+(`id`, `name`, `email`, `phone`), `next_statuses` (from `OrderStatus::staffTransitions()`),
+`cancellation_reason`, `cancelled_at`, `paid_at`, `shipment` (`carrier`,
+`tracking_number`, `tracking_url`, `shipped_at`, `delivered_at`, or null), `payments`
+(`id`, `gateway`, `gateway_payment_id`, `amount`, `status`, `method`, `error`,
+`captured_at`), `refunds` (`id`, `amount`, `reason`, `status`, `error`, `processed_at`)
+and `history` (`from`, `to`, `actor`, `user`, `note`, `at`). The list loads items and the
+customer only, so `addresses`, `timeline`, `shipment`, `payments`, `refunds` and `history`
+are absent there.
+
+| Endpoint | Body or query | Result |
+| --- | --- | --- |
+| GET /orders | `status` (an `OrderStatus` value), `payment_status` (a `PaymentStatus` value), `payment_method` (`cod` or `online`), `search` (max 100; order number, or shopper email, name or phone), `per_page` (1–100, default 20) | newest first by `placed_at` |
+| POST /orders/{uuid}/status | `status` required, any `OrderStatus` except `pending_payment` and `payment_failed`; `note` (max 255); `carrier` (max 60), `tracking_number` (max 100), `tracking_url` (https URL, max 255) | Moves along `staffTransitions()`. `shipped` creates or updates the shipment; `delivered` sets `delivered_at` and records cash on delivery as paid; `cancelled` and `returned` run the cancel and return flows below. Message "Order {number} is now {label}." |
+| POST /orders/{uuid}/cancel | `reason` required (max 255) | Allowed until the order ships. Releases reserved stock or restocks sold stock, gives the coupon use back, voids a pending payment and refunds captured online payments in full. Message "Order {number} cancelled." |
+| POST /orders/{uuid}/return | `note` (max 255), `restock` (boolean, default true), `refund` (boolean, default true) | For shipped, out-for-delivery or delivered orders. Message "Order {number} marked returned." |
+| POST /orders/{uuid}/refunds | header `Idempotency-Key` (8–100 chars, sent as `idempotency_key` in errors); `amount` (decimal, 2 places, min 0.01), `reason` required (max 255), `payment_id` (payment UUID, optional; default the oldest captured online payment) | **201**, message "Refund processed." or "Refund started." The same key returns the first refund. Over-refunding or an order without a refundable online payment is a 422 business rule error |
+
+Wrong transitions answer 422 business rule errors such as "An order that is shipped
+cannot be cancelled."
+
+### Not in the staff API
+
+- **Catalog** (Phase 2) and **inventory** (Phase 3) are managed in the admin web screens
+  (`/catalog/*`, `/inventory/*`). Their services already return the 422 envelope for rule
+  violations, so API endpoints can be added on the same services when needed. The staff
+  `GET /dashboard` response is unchanged; the low-stock counts appear on the web dashboard
+  only.
+- **Shipping methods** (Phase 4) are admin web screens only: `Route::resource('shipping-methods')`
+  without `show` (`app/Modules/Shipping/routes/web.php`, session auth, `shipping_methods.*`
+  permissions through `ShippingMethodPolicy`). Shoppers read active methods from
+  `GET /api/v1/shipping-methods`.
+- **Coupons** have no admin screen or API yet (Phase 5); rows are created directly.
+
+Planned: **Phase 7** switches off the CRM endpoints with `crm.api_enabled=false` (D1).
 
 ## Part 2 — Shopper API
 
-Route file: `app/Modules/Account/routes/customer-api.php`, mounted under `/api/v1`, route
-names `api.shop.*`.
+Route files: `app/Modules/*/routes/customer-api.php`, mounted under `/api/v1`, route
+names `api.shop.*`. Auth column: **public** (no token), **guest or shopper** (a shopper
+bearer token, or none with an optional `X-Cart-Token`), **shopper** (shopper bearer
+token required).
+
+### Rate limiters (`AppServiceProvider::boot`)
+
+| Limiter | Limit | Key | Used on |
+| --- | --- | --- | --- |
+| `login` | 5 per minute | email + IP | POST /login |
+| `register` | 5 per minute | IP | POST /register |
+| `password-reset` | 5 per minute | email + IP | POST /forgot-password, /reset-password |
+| `catalog` | 120 per minute | user id or IP | catalog routes, GET /shipping-methods |
+| `api` | 60 per minute | user id or IP | cart routes, checkout, payments intent and verify |
+| `coupon` | 10 per minute | user id or IP | POST /coupons/apply |
+| `webhooks` | 300 per minute | IP | POST /payments/webhook/{gateway} |
+
+Profile, addresses, wishlist, orders, cart merge, logout and `me` have no limiter.
 
 ### Built in Phase 1
 
-**POST /api/v1/register** — public, rate limit `register` (5 per minute per IP)
+**POST /api/v1/register** — public, rate limit `register`
 
 ```json
 {
@@ -102,9 +180,10 @@ names `api.shop.*`.
 }
 ```
 
-Rules: name required (max 120); email required, unique among shoppers, stored lower case;
-phone optional (max 20); password confirmed, `Password::defaults()` (min 8; production
-adds letters, mixed case, numbers, uncompromised); device_name required (max 100).
+Rules: name required (max 120); email required (max 255), unique among shoppers, stored
+lower case; phone optional (max 20); password confirmed, `Password::defaults()` (min 8;
+production adds letters, mixed case, numbers, uncompromised); device_name required
+(max 100).
 
 Response **201**:
 
@@ -120,40 +199,426 @@ Response **201**:
 ```
 
 **POST /api/v1/login** — public, rate limit `login`. Body: `email`, `password`,
-`device_name`. Response **200** with the same `data` shape as register. Wrong credentials
-or an inactive account return **422** with an error on `email`. Staff credentials do not
-work here, and shopper credentials do not work on the staff login.
+`device_name`. Response **200** "Login successful." with the same `data` shape as
+register. Wrong credentials or an inactive account return **422** with an error on
+`email`. Staff credentials do not work here, and shopper credentials do not work on the
+staff login.
 
-**POST /api/v1/logout** — shopper token. Revokes the current token. **200**.
+Since Phase 4, register and login also accept the `X-Cart-Token` header: the guest cart
+it names is merged into the shopper's cart (see Cart).
 
-**GET /api/v1/me** — shopper token. Returns `{ "account": { … } }`. **200**.
+**POST /api/v1/logout** — shopper. Revokes the current token. **200** "Logged out.".
+
+**GET /api/v1/me** — shopper. Returns `{ "account": { … } }`. **200**.
+
+### Built in Phase 4
+
+#### Account
+
+| Method | Path | Auth | Body | Response |
+| --- | --- | --- | --- | --- |
+| GET | /profile | shopper | | `{ account }` |
+| PUT | /profile | shopper | `name` required (max 120), `phone` nullable (max 20) | `{ account }`, "Profile updated." |
+| PUT | /profile/password | shopper | `current_password` required (must match), `password` + `password_confirmation` (`Password::defaults()`) | `data: null`, "Password changed. Other devices were signed out." Every other token of the shopper is deleted |
+| POST | /forgot-password | public, `password-reset` | `email` required, email | Always 200 "If an account exists for that email, we have sent a password reset link." Uses the `shopper_accounts` broker; only active accounts get mail; the link points to `shop.password_reset_url` with `?token=…&email=…` |
+| POST | /reset-password | public, `password-reset` | `token`, `email`, `password` + `password_confirmation` (`Password::defaults()`) | 200 "Password reset. Sign in with your new password." Deletes all the shopper's tokens. A bad or expired token is 422 on `email` |
+
+`account` is `ShopperAccountResource`: `uuid`, `name`, `email`, `phone`,
+`email_verified`, `created_at`.
+
+#### Addresses (`ShopperAddressController`, own records only)
+
+| Method | Path | Auth | Response |
+| --- | --- | --- | --- |
+| GET | /addresses | shopper | list (not paginated), default shipping first, then newest |
+| POST | /addresses | shopper | **201** "Address saved." |
+| PUT | /addresses/{id} | shopper | "Address updated." Send every field again |
+| DELETE | /addresses/{id} | shopper | "Address deleted." Soft delete |
+
+Body (POST and PUT): `label` (max 40), `recipient_name` required (max 120), `phone`
+required (10-digit Indian mobile starting 6–9; `+91` or `0` prefixes and spaces are
+stripped), `line1` required (max 255), `line2` and `landmark` (max 255), `city` required
+(max 100), `state_code` required (a key of `config('india.gst_states')`), `postal_code`
+required (6 digits, not starting with 0), `gstin` (15-character GSTIN, upper-cased; its
+first two digits must equal `state_code`), `is_default_shipping`, `is_default_billing`
+(booleans).
+
+Defaults: the first address becomes default shipping and billing. Setting a default
+clears it on the shopper's other addresses. A default cannot be switched off directly,
+only moved by making another address the default. Deleting a default passes it to the
+newest remaining address.
+
+Address resource: `id` (UUID), `label`, `recipient_name`, `phone`, `line1`, `line2`,
+`landmark`, `city`, `state_code`, `state` (name), `postal_code`, `country`, `gstin`,
+`is_default_shipping`, `is_default_billing`.
+
+#### Catalog (`StorefrontCatalogController`, public, limiter `catalog`)
+
+Only published products in active categories (with active ancestors), with an active HSN
+code and at least one active variant, are visible. Stock is the default warehouse's
+`on_hand - reserved`.
+
+| Method | Path | Response `data` |
+| --- | --- | --- |
+| GET | /home | `categories` (top level, `children` always `[]`), `featured` and `new_arrivals` (up to 12 product cards each, newest published first) |
+| GET | /categories | tree: `slug`, `name`, `description`, `children` (same shape) |
+| GET | /brands | active brands: `slug`, `name`, `logo_url` |
+| GET | /products | paginated product cards |
+| GET | /products/search | same as /products, but `q` is required |
+| GET | /products/{slug} | product detail; 404 when not visible |
+
+Query for /products and /products/search: `q` (2–100 chars; matches product name, variant
+SKU or brand name), `category` (slug; includes descendants), `brand` (comma-separated
+slugs), `min_price`, `max_price` (numeric ≥ 0, `max_price` ≥ `min_price`; an active
+variant must be in range), `in_stock` (boolean), `featured` (boolean), `sort` (`newest`
+default, `price_asc`, `price_desc`, `name`), `per_page` (1–48, default 24), `page`.
+
+Product card (`ProductSummaryResource`): `id`, `slug`, `name`, `brand` (`slug`, `name`,
+or null when the brand is inactive), `category` (`slug`, `name`), `price_from` (lowest
+active variant price), `mrp` (of the cheapest variant, may be null), `has_variants`,
+`in_stock`, `is_featured`, `image` (`url`, `alt`, or null).
+
+Product detail (`ProductDetailResource`) adds `description`, `tax` (`hsn_code`,
+`gst_rate`, `prices_include_gst`), `images` (`url`, `alt`, `variant_id`), `options`
+(`attribute`, `values`) and `variants` (`id`, `sku`, `label`, `price`, `mrp`,
+`attributes` [`attribute`, `value`], `in_stock`, `max_quantity` = lower of stock and
+`shop.max_quantity_per_line`).
+
+#### Shipping methods
+
+**GET /shipping-methods** — public, limiter `catalog`. Active methods by position:
+`code`, `name`, `description`, `delivery_estimate`, `rate`, `free_over_amount` (or null),
+`is_cod_available`. The charge for a real cart comes from the checkout quote, which
+applies the free-shipping threshold.
+
+#### Cart (`CartController`, guest or shopper, limiter `api`)
+
+| Method | Path | Body | Response |
+| --- | --- | --- | --- |
+| GET | /cart | | the cart (`id: null` and no items when there is no cart yet) |
+| POST | /cart/items | `variant_id` required (UUID), `quantity` required (integer 1–1000) | **201** "Added to cart." Adds to an existing line |
+| PUT | /cart/items/{variant_id} | `quantity` required (integer 0–1000; `variant_id` prohibited) | "Cart updated." 0 removes the line |
+| DELETE | /cart/items/{variant_id} | | "Removed from cart." |
+| DELETE | /cart | | "Cart emptied." |
+| POST | /cart/merge | header `X-Cart-Token` | shopper only (`auth:sanctum` + `audience:shopper`, no limiter). "Cart merged." |
+
+Who owns the cart (`CartContext`): a valid shopper bearer token means the shopper's cart.
+Without a bearer token the guest cart named by `X-Cart-Token` is used. An invalid bearer
+token answers 401 (never treated as a guest); a staff token answers 403.
+
+Guest token flow:
+
+1. A guest adds the first item with no `X-Cart-Token` (or with an unknown or expired
+   one). The server creates a cart and returns the plain token **once** as
+   `data.cart_token` in the 201 response. Only its SHA-256 hash is stored.
+2. The client sends it back in `X-Cart-Token` on every cart call. Each change extends the
+   expiry to `shop.guest_cart_days` (default 30) days; expired guest carts are pruned daily.
+3. On `POST /register` or `POST /login` with the header, the guest cart is merged into the
+   shopper's cart: if the shopper has no cart, the guest cart becomes theirs; otherwise
+   quantities of the same variant are added (capped at `shop.max_quantity_per_line`) and
+   the guest cart is deleted. `POST /cart/merge` does the same for a client that is
+   already signed in. An unknown token is ignored.
+
+Rules (422 business rule errors): the variant must be for sale ("This item is not
+available."), in stock ("This item is out of stock.", "Only N left in stock."), and at
+most `shop.max_quantity_per_line` (default 10) per line ("You can buy at most N of this
+item."). PUT, DELETE and clear on a missing cart answer "Your cart is empty."; PUT on a
+missing line "This item is not in your cart." A cart never reserves stock.
+
+Cart `data`: `id`, `currency`, `items`, `item_count`, `subtotal`, `has_problems`, plus
+`cart_token` when a guest cart was just created. Each item: `variant_id`, `product`
+(`id`, `slug`, `name`, `image`), `sku`, `label`, `quantity`, `unit_price`, `mrp`,
+`line_total`, `in_stock`, `max_quantity`, `problem` (null, `unavailable`, `out_of_stock`,
+`insufficient_stock` or `over_limit`). Lines with a problem are left out of
+`item_count` and `subtotal` and block checkout until fixed.
+
+#### Wishlist (`WishlistController`, shopper)
+
+| Method | Path | Body | Response |
+| --- | --- | --- | --- |
+| GET | /wishlist | | list, not paginated |
+| POST | /wishlist | `product_id` required (UUID), `variant_id` (UUID, a variant of that product) | **201** `{ id }` "Saved to your wishlist." Saving the same product and variant again returns the existing item |
+| DELETE | /wishlist/{id} | | "Removed from your wishlist." Unknown ids are ignored |
+
+Each listed item: `id`, `available`, `product` (a product card, or only `id` and `name`
+when it can no longer be bought), `variant` (`id`, `label`, `price`, `in_stock`, or
+null), `added_at`. Only sellable products can be added ("This product is not
+available.", "This option is not available.").
+
+#### Coupons
+
+**POST /coupons/apply** — shopper, limiter `coupon`. Body: `code` required (max 40,
+case-insensitive). Checks the code against the shopper's cart subtotal (lines without
+problems) and returns `code`, `description`, `subtotal`, `discount`, "Coupon applied."
+Nothing is saved; send `coupon_code` again with the quote and the checkout. Errors (422):
+"This coupon code is not valid.", "This coupon is not active yet.", "This coupon has
+expired.", "Add ₹X or more to your cart to use this coupon.", "This coupon has been fully
+used.", "You have already used this coupon."
+
+#### Checkout quote
+
+**POST /checkout/quote** — shopper, limiter `api`. Prices the shopper's cart; nothing is
+reserved or saved.
+
+| Field | Rules |
+| --- | --- |
+| `shipping_address_id` | required, UUID of one of the shopper's addresses (not deleted) |
+| `billing_address_id` | optional, same rule; defaults to the shipping address |
+| `shipping_method` | required, method `code` (max 50) |
+| `coupon_code` | optional (max 40) |
+| `payment_method` | optional, `online` or `cod`; with `cod` the quote fails when cash on delivery is not allowed |
+
+Pricing (decision A18): place of supply is the shipping address state. Same state as
+`store.state_code` gives `supply_type` `intra` (CGST + SGST at half the rate each),
+otherwise `inter` (IGST). With `tax.prices_include_gst` on (default), catalogue prices
+include GST: tax is taken out and the line total stays as shown. Coupons discount goods
+only, spread across lines before tax. Shipping charges exclude GST; when
+`tax.shipping_gst_rate` is set, GST is added on top of the charge. The free-shipping
+threshold compares against the goods subtotal after discount. `shipping_total` is the
+charge before GST; the shipping GST is in the tax totals and in `grand_total`.
+
+Errors (422): "Your cart is empty.", "Some items in your cart are no longer available in
+the quantity chosen. Review your cart.", "This shipping method is not available for your
+order.", "Cash on delivery is not available for this order.", "Checkout is not available
+yet: the store state is not set up.", and the coupon errors above.
+
+Example: 2 × ₹590 (18% GST, price includes GST), Standard shipping ₹50 with
+`tax.shipping_gst_rate` 18, shipping to the store's own state:
+
+```json
+{
+  "success": true,
+  "message": null,
+  "data": {
+    "currency": "INR",
+    "supply_type": "intra",
+    "place_of_supply": "24",
+    "prices_include_gst": true,
+    "items": [
+      {
+        "variant_id": "9b2f…",
+        "product_name": "Steel Water Bottle",
+        "variant_label": "1 L",
+        "sku": "BOTTLE-1L",
+        "hsn_code": "7323",
+        "gst_rate": "18.00",
+        "quantity": 2,
+        "unit_price": "590.00",
+        "subtotal": "1180.00",
+        "discount": "0.00",
+        "taxable_value": "1000.00",
+        "cgst": "90.00",
+        "sgst": "90.00",
+        "igst": "0.00",
+        "line_total": "1180.00"
+      }
+    ],
+    "shipping": { "method": "standard", "name": "Standard", "charge": "50.00", "gst_rate": "18.00", "tax": "9.00" },
+    "coupon": null,
+    "subtotal": "1180.00",
+    "discount_total": "0.00",
+    "shipping_total": "50.00",
+    "taxable_total": "1050.00",
+    "cgst_total": "94.50",
+    "sgst_total": "94.50",
+    "igst_total": "0.00",
+    "tax_total": "189.00",
+    "grand_total": "1239.00",
+    "payment": { "method": null, "cod_available": true }
+  }
+}
+```
+
+`taxable_total` + `tax_total` = `grand_total`. With a coupon, `coupon` is
+`{ "code", "discount" }`.
+
+#### Place order
+
+**POST /checkout** — shopper, limiter `api`. Same body as the quote, but
+`payment_method` is required. Header **`Idempotency-Key`** required: 8–100 characters of
+letters, digits, `.`, `-`, `:` or `_` (otherwise 422 validation error on
+`idempotency_key`).
+
+- **201** with the order (`OrderResource`). Message "Order placed." for cash on delivery,
+  "Order placed. Complete the payment to confirm it." for online.
+- The same key with the same body returns the first order with **200** "Order already
+  placed." The same key with a different body is a 422 business rule error ("This
+  Idempotency-Key was already used for a different checkout. Send a new key.").
+- Everything is priced again under lock. Cash on delivery sells the stock and the order
+  starts `confirmed`; online payment reserves the stock until `shop.payment_window_minutes`
+  (default 30) pass and the order starts `pending_payment`. The coupon use is recorded and
+  the cart is emptied, all in one transaction.
+- Online orders need a grand total of at least ₹1.00 ("Online payment needs an order total
+  of at least ₹1.00."). If stock rows stay locked too long the answer is 422 "Many people
+  are checking out right now. Please try again in a moment." and nothing is saved; the
+  same key can be sent again.
+
+#### Orders (`ShopperOrderController`, shopper, own orders only)
+
+| Method | Path | Body or query | Response |
+| --- | --- | --- | --- |
+| GET | /orders | `per_page` (1–50, default 15) | paginated, newest first; items only (no `addresses` or `timeline`) |
+| GET | /orders/{id} | | order with addresses and timeline |
+| POST | /orders/{id}/cancel | `reason` (max 255, default "Cancelled by the customer.") | "Order cancelled." or, when an online payment is refunded, "Order cancelled. Your refund has been started." |
+
+The shopper may cancel while the order is `pending_payment`, `confirmed` or `processing`
+(`can_cancel`); later it is 422 "This order can no longer be cancelled. Contact us if you
+need help." Cancelling releases or restocks the stock, gives the coupon use back and
+refunds captured online payments in full.
+
+`OrderResource` fields: `id`, `number`, `status`, `status_label`, `payment_status`,
+`fulfilment_status`, `payment_method` (`online` or `cod`), `currency`, money totals as in
+the quote plus `refunded_total`, `supply_type`, `shipping_method` (`code`, `name`),
+`coupon_code`, `can_cancel`, `payment_due_by` (end of the payment window, or null),
+`placed_at`, `items`, `addresses` (`shipping` and `billing` snapshots) and `timeline`
+(`status`, `note`, `at`). Status values: `OrderStatus` (`pending_payment`, `confirmed`,
+`processing`, `packed`, `shipped`, `out_for_delivery`, `delivered`, `cancelled`,
+`payment_failed`, `returned`), `PaymentStatus` (`pending`, `paid`, `failed`,
+`partially_refunded`, `refunded`, `voided`), `FulfilmentStatus` (`unfulfilled`,
+`packed`, `shipped`, `delivered`, `returned`, `cancelled`).
+
+Example (the order placed from the quote above, online payment):
+
+```json
+{
+  "id": "5c1e…",
+  "number": "ORD-261207-K7Q2MX",
+  "status": "pending_payment",
+  "status_label": "Awaiting payment",
+  "payment_status": "pending",
+  "fulfilment_status": "unfulfilled",
+  "payment_method": "online",
+  "currency": "INR",
+  "subtotal": "1180.00",
+  "discount_total": "0.00",
+  "shipping_total": "50.00",
+  "taxable_total": "1050.00",
+  "cgst_total": "94.50",
+  "sgst_total": "94.50",
+  "igst_total": "0.00",
+  "tax_total": "189.00",
+  "grand_total": "1239.00",
+  "refunded_total": "0.00",
+  "supply_type": "intra",
+  "shipping_method": { "code": "standard", "name": "Standard" },
+  "coupon_code": null,
+  "can_cancel": true,
+  "payment_due_by": "2026-12-07T10:30:00+00:00",
+  "placed_at": "2026-12-07T10:00:00+00:00",
+  "items": [
+    {
+      "product_name": "Steel Water Bottle",
+      "variant_label": "1 L",
+      "sku": "BOTTLE-1L",
+      "hsn_code": "7323",
+      "gst_rate": "18.00",
+      "quantity": 2,
+      "unit_price": "590.00",
+      "discount": "0.00",
+      "taxable_value": "1000.00",
+      "cgst": "90.00",
+      "sgst": "90.00",
+      "igst": "0.00",
+      "line_total": "1180.00"
+    }
+  ],
+  "addresses": {
+    "shipping": { "recipient_name": "Asha Patel", "phone": "9876543210", "line1": "12 Lake Road", "line2": null, "landmark": null, "city": "Ahmedabad", "state_code": "24", "state_name": "Gujarat", "postal_code": "380001", "country": "IN", "gstin": null },
+    "billing": { "recipient_name": "Asha Patel", "phone": "9876543210", "line1": "12 Lake Road", "line2": null, "landmark": null, "city": "Ahmedabad", "state_code": "24", "state_name": "Gujarat", "postal_code": "380001", "country": "IN", "gstin": null }
+  },
+  "timeline": [
+    { "status": "pending_payment", "note": "Order placed.", "at": "2026-12-07T10:00:00+00:00" }
+  ]
+}
+```
+
+#### Payments (`PaymentController`, shopper, limiter `api`)
+
+**POST /payments/intent** — body `order_id` required (UUID of the shopper's order).
+Creates a gateway order for the order's grand total, or reuses an open attempt for the same
+amount. Response `data`:
+
+```json
+{
+  "payment_id": "a41d…",
+  "gateway": "razorpay",
+  "key_id": "rzp_test_…",
+  "gateway_order_id": "order_…",
+  "amount": 123900,
+  "currency": "INR",
+  "order_id": "5c1e…",
+  "order_number": "ORD-261207-K7Q2MX",
+  "pay_by": "2026-12-07T10:30:00+00:00",
+  "prefill": { "name": "Asha Patel", "email": "asha@example.com", "contact": "9876543210" }
+}
+```
+
+`amount` is in paise. Errors (422): "This order is paid on delivery.", "This order is
+already paid.", "This order can no longer be paid.", "The time to pay for this order has
+run out. Place the order again.", "Payment could not be started. Try again in a moment."
+
+**POST /payments/verify** — body `order_id` required (UUID), `gateway_order_id` required
+(max 64), `gateway_payment_id` required (max 64), `signature` required (max 256), as
+returned by the gateway checkout widget. The signature is checked on the server and the
+payment is then read from the gateway. Response: the order (`OrderResource`) with message
+"Payment received. Your order is confirmed.", "Payment not completed.", or, for a payment
+that arrived after the order was cancelled, expired or already paid, "We received this
+payment after the order was closed or already paid. It is being refunded automatically."
+Errors (422):
+"Payment verification failed." (unknown gateway order or bad signature), "We could not
+confirm the payment yet. It will be confirmed automatically once we hear from the payment
+gateway."
+
+#### Payment webhook
+
+**POST /payments/webhook/{gateway}** — no token, limiter `webhooks`. `{gateway}` is
+lower-case letters (`razorpay`; `fake` exists for tests and answers 404 in production).
+Configure Razorpay to call `/api/v1/payments/webhook/razorpay`.
+
+- The raw request body is verified with HMAC-SHA256 against `RAZORPAY_WEBHOOK_SECRET`
+  using the `X-Razorpay-Signature` header. `X-Razorpay-Event-Id` identifies the delivery;
+  without it a SHA-256 of the body is used.
+- **200** `{ "success": true, "message": "Received." }` for a new event (stored in
+  `payment_webhook_events` and processed by the queued `ProcessPaymentWebhook` job), or
+  `"Already received."` for a repeated event id.
+- **400** `{ "success": false, "message": "Invalid webhook signature." }` (or
+  `"Invalid webhook body."` when the body is not a JSON object).
+- **404** `{ "success": false, "message": "Unknown gateway." }` for a gateway not in
+  `shop.payment_gateways`.
+- Handled events: `payment.*` and `order.paid` (matched by the gateway order id; payments
+  for gateway orders the store did not create are ignored) and `refund.*` (refund status).
+
+### Payment flow (online orders)
+
+1. **Place the order**: `POST /checkout` with `payment_method: "online"`. The order is
+   `pending_payment`, stock is reserved and `payment_due_by` is set
+   (`shop.payment_window_minutes`, default 30).
+2. **Intent**: `POST /payments/intent` returns the gateway order id, public key and
+   amount in paise.
+3. **Gateway checkout**: the app opens the Razorpay widget with those values.
+4. **Verify**: the app sends the widget's ids and signature to `POST /payments/verify`.
+   The server checks the signature and reads the payment from Razorpay; a captured payment
+   of the exact amount and currency confirms the order (reservation becomes a sale,
+   status `confirmed`, payment `paid`).
+5. **Webhook is the source of truth**: Razorpay's webhook confirms the order even if the
+   app never calls verify. Events can arrive late, twice or out of order; a capture
+   confirms an order only once and a failure never undoes a capture. A captured amount or
+   currency that differs from the order is logged as critical and does not confirm it.
+6. **Expiry**: the scheduled `orders:expire-unpaid` command (every five minutes,
+   `routes/console.php`) first asks the gateway for each overdue order's payments, then
+   releases the stock and the coupon use and marks the order `payment_failed`. If the
+   gateway cannot be reached the order waits for the next run.
+7. **Late payments**: a payment captured for an order that was already cancelled, expired
+   or paid is refunded in full automatically (idempotency key `auto-{payment uuid}`).
+
+Cash on delivery creates no payment intent. The order is `confirmed` at once and recorded
+as paid when staff mark it delivered.
 
 ### Planned (not built)
 
 | Area | Endpoints | Auth | Phase |
 | --- | --- | --- | --- |
-| Password reset | POST /forgot-password, /reset-password | public | 4 or 6 |
-| Public catalog | GET /home, /categories, /products, /products/{slug}, /products/search, /banners | none | 4 |
-| Profile | GET, PUT /profile | shopper | 4 |
-| Addresses | GET, POST /addresses; PUT, DELETE /addresses/{id} | shopper, own records only | 4 |
-| Cart | GET /cart; POST /cart/items; PUT, DELETE /cart/items/{id} | guest cart token or shopper | 4 |
-| Wishlist | GET, POST /wishlist; DELETE /wishlist/{id} | shopper | 4 |
-| Checkout | POST /coupons/apply, /checkout/quote, /checkout | shopper | 4 |
-| Orders | GET /orders, /orders/{id}; POST /orders/{id}/cancel | shopper, own orders only | 4 |
-| Payments | POST /payments/intent, /payments/verify | shopper | 4 |
-| Webhooks | POST /payments/webhook/razorpay | Razorpay signature, no token | 4 |
-
-Planned rules:
-
-- Every list endpoint paginates with the `meta` block above.
-- Amounts are strings with two decimals in INR (for example `"1499.00"`). The client never
-  sends prices or totals; the server recomputes them for every quote and order.
-- `POST /checkout/quote` returns line items with `hsn_code`, `gst_rate`, `taxable_value`,
-  `cgst`, `sgst`, `igst`, plus `shipping_total`, `discount_total`, `tax_total`,
-  `grand_total` and `supply_type` (`intra` or `inter`).
-- `POST /checkout` requires an `Idempotency-Key` header. Repeating the same key returns
-  the original order instead of creating a second one.
-- `POST /payments/intent` creates a Razorpay order on the server and returns its ID, the
-  public key ID and the amount. `POST /payments/verify` checks the Razorpay signature on
-  the server. The webhook remains the source of truth for the final payment status.
-- Cash on delivery is chosen at checkout as a payment method; it creates no payment intent.
+| Banners | GET /banners | public | 5 (marketing); no table or route yet |
+| Product reviews | list and create | public / shopper | 5 |
+| GST invoices | download | shopper | 5 |
+| Shopper notifications | list and mark read | shopper | not scheduled; order notifications are stored in `notifications`, but only the staff API reads that table |

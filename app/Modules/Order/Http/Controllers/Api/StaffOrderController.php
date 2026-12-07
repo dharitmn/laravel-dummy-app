@@ -150,7 +150,8 @@ class StaffOrderController extends Controller
             (int) round((float) $data['amount'] * 100),
             $data['reason'],
             $request->user(),
-            'staff-'.$order->uuid.'-'.$data['idempotency_key'],
+            // Scoped to the order; hashed to fit refunds.idempotency_key (64 characters).
+            'staff-'.substr(hash('sha256', $order->uuid.'|'.$data['idempotency_key']), 0, 58),
         );
 
         return $this->created(

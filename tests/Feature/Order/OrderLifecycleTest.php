@@ -226,7 +226,9 @@ class OrderLifecycleTest extends TestCase
         $this->assertSame(1, Refund::query()->count());
 
         $refund('1030.01', 'refund-0002')->assertUnprocessable();
-        $refund('1030.00', 'refund-0003')->assertCreated()->assertJsonPath('data.payment_status', 'refunded');
+        // A long key still fits refunds.idempotency_key (64 characters on MySQL).
+        $refund('1030.00', str_repeat('k', 100))->assertCreated()->assertJsonPath('data.payment_status', 'refunded');
+        $this->assertLessThanOrEqual(64, Refund::query()->max(\Illuminate\Support\Facades\DB::raw('length(idempotency_key)')));
 
         $this->flushHeaders()->asManager()->postJson("/api/v1/admin/orders/{$order->uuid}/refunds", ['amount' => '1', 'reason' => 'x'])
             ->assertUnprocessable()->assertJsonValidationErrors('idempotency_key');

@@ -7,6 +7,7 @@ namespace App\Modules\Marketing\Models;
 use App\Modules\Marketing\Enums\CouponType;
 use Database\Factories\CouponFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -54,6 +55,12 @@ class Coupon extends Model
     public function usages(): HasMany
     {
         return $this->hasMany(CouponUsage::class);
+    }
+
+    /** Codes are stored the way lookups normalise them, so any case typed matches. */
+    protected function code(): Attribute
+    {
+        return Attribute::make(set: fn (?string $value) => $value === null ? null : self::normalise($value));
     }
 
     public static function normalise(string $code): string
