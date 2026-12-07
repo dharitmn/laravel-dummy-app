@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Auth\Services;
 
 use App\Models\User;
+use App\Modules\Shared\Enums\TokenAudience;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -36,7 +37,12 @@ class AuthService
         // One token per device: re-login from the same device replaces the old token.
         $user->tokens()->where('name', $deviceName)->delete();
 
-        $token = $user->createToken($deviceName)->plainTextToken;
+        // Staff tokens carry the staff ability and expire (config/auth.php api_tokens).
+        $token = $user->createToken(
+            $deviceName,
+            [TokenAudience::Staff->value],
+            TokenAudience::Staff->expiresAt(),
+        )->plainTextToken;
 
         activity('auth')
             ->causedBy($user)

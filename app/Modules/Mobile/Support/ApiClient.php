@@ -25,7 +25,8 @@ class ApiClient
             ? config('services.mobile_api.url')
             : (config('services.mobile_api.internal_url') ?: config('services.mobile_api.url'));
 
-        return Http::baseUrl(rtrim($url, '/').'/api/v1')
+        // The staff app uses the staff API under /api/v1/admin (decision D4).
+        return Http::baseUrl(rtrim($url, '/').'/api/v1/admin')
             ->acceptJson()
             // ngrok's free tier shows a browser interstitial without this header.
             ->withHeaders(['ngrok-skip-browser-warning' => 'true'])

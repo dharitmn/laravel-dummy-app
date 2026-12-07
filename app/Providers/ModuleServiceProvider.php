@@ -15,6 +15,7 @@ use App\Modules\User\Policies\UserPolicy;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Spatie\Permission\Models\Role;
 
@@ -69,13 +70,46 @@ class ModuleServiceProvider extends ServiceProvider
     protected function loadModuleRoutes(): void
     {
         foreach ($this->modules as $module) {
-            foreach (['web', 'api', 'mobile'] as $type) {
-                $path = app_path("Modules/{$module}/routes/{$type}.php");
+            $routes = app_path("Modules/{$module}/routes");
 
-                if (file_exists($path)) {
-                    $this->loadRoutesFrom($path);
+            foreach (['web', 'mobile'] as $type) {
+                if (file_exists("{$routes}/{$type}.php")) {
+                    $this->loadRoutesFrom("{$routes}/{$type}.php");
                 }
             }
+
+            $this->loadStaffApiRoutes("{$routes}/api.php");
+            $this->loadCustomerApiRoutes("{$routes}/customer-api.php");
         }
+    }
+
+    /**
+     * A module's routes/api.php is the staff (admin) API. It is served under
+     * /api/v1/admin, and also at the legacy /api/v1 paths used by already
+     * installed staff app builds. The legacy mount is removed in Phase 4 (see
+     * docs/ecommerce/API_DOCUMENTATION.md). Every protected group in these files
+     * uses the "audience:staff" middleware.
+     */
+    protected function loadStaffApiRoutes(string $path): void
+    {
+        if (! file_exists($path) || $this->app->routesAreCached()) {
+            return;
+        }
+
+        Route::prefix('api/v1/admin')->name('api.admin.')->middleware('api')->group($path);
+        Route::prefix('api/v1')->name('api.')->middleware('api')->group($path);
+    }
+
+    /**
+     * A module's routes/customer-api.php is the shopper API, served under
+     * /api/v1 only. Protected groups use the "audience:shopper" middleware.
+     */
+    protected function loadCustomerApiRoutes(string $path): void
+    {
+        if (! file_exists($path) || $this->app->routesAreCached()) {
+            return;
+        }
+
+        Route::prefix('api/v1')->name('api.shop.')->middleware('api')->group($path);
     }
 }

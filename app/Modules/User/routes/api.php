@@ -4,7 +4,8 @@ use App\Modules\User\Http\Controllers\Api\ProfileController;
 use App\Modules\User\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/v1')->name('api.')->middleware(['api', 'auth:sanctum'])->group(function () {
+// Staff API, mounted by ModuleServiceProvider.
+Route::middleware(['auth:sanctum', 'audience:staff'])->group(function () {
     Route::apiResource('users', UserController::class);
 
     // Multipart avatar uploads must POST; method spoofing handles PUT semantics.

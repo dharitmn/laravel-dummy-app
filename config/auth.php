@@ -114,4 +114,20 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | API token lifetimes
+    |--------------------------------------------------------------------------
+    |
+    | Sanctum tokens are issued per audience (App\Modules\Shared\Enums\TokenAudience)
+    | with an ability matching the audience and these lifetimes in days.
+    | Expired tokens are pruned daily (routes/console.php).
+    |
+    */
+
+    'api_tokens' => [
+        'staff_expiration_days' => (int) env('STAFF_TOKEN_EXPIRATION_DAYS', 30),
+        'shopper_expiration_days' => (int) env('SHOPPER_TOKEN_EXPIRATION_DAYS', 60),
+    ],
+
 ];
