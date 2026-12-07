@@ -4,9 +4,9 @@ Last updated: 2026-12-07, end of Phase 0. Rewrite this file at the end of every 
 
 ## Current position
 
-- Branch: `upgrade/nativephp-mobile-v4`, working tree clean after the Phase 0 commits.
-- `master` does not contain the NativePHP v4 upgrade or this documentation yet.
-- Nothing has been pushed to `origin` since `4f4a101`.
+- Branch: `master`, pushed to `origin`. It contains the NativePHP v4 upgrade and this documentation.
+- `origin/upgrade/nativephp-mobile-v4` is stale at `4f4a101`; the work is fully in `master`. Delete that remote branch only with owner approval.
+- GitHub reports the repository moved to `https://github.com/dharitmn/laravel-dummy-app.git`. The old URL redirects. Update the remote with `git remote set-url origin <new url>` once the owner confirms.
 - Phase 1 cannot start until the project owner answers decisions D1, D2 and D4.
 
 ## Next task 1 — get owner input (blocking)
@@ -23,11 +23,9 @@ Ask the project owner to confirm, change or reject each pending decision in
 
 Record each answer in `DECISIONS.md` by moving it to **Approved** with the date and wording.
 
-## Next task 2 — branch housekeeping (needs owner approval)
+## Next task 2 — branch for Phase 1
 
-1. Merge `upgrade/nativephp-mobile-v4` into `master` (fast-forward is possible).
-2. Push `master` to `origin`, so other machines and accounts can continue from GitHub.
-3. Start Phase 1 on a new branch, for example `feature/ecommerce-phase-1`.
+Create `feature/ecommerce-phase-1` from `master` before the first Phase 1 change. Merge back into `master` and push when the phase is reviewed.
 
 ## Next task 3 — Phase 1 foundation (after D1, D2, D4 are approved)
 

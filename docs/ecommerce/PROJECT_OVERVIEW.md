@@ -55,6 +55,7 @@ No e-commerce code exists yet.
 
 ## Repository
 
-- Remote: `origin` on GitHub (`dharititcc/laravel-dummy-app`).
-- Active branch at the end of Phase 0: `upgrade/nativephp-mobile-v4`. See
-  `NEXT_STEPS.md` for the pending merge into `master`.
+- Remote: `origin` on GitHub, configured as `dharititcc/laravel-dummy-app`. GitHub reports
+  the repository moved to `dharitmn/laravel-dummy-app`; the old URL redirects.
+- Main branch: `master` (contains all work up to the end of Phase 0). Phase work happens
+  on `feature/ecommerce-phase-<n>` branches merged into `master` after review.

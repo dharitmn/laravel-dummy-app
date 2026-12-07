@@ -32,6 +32,6 @@ Project-wide rules and the session start and end checklists are in
 
 | Phase | Name | Status |
 | --- | --- | --- |
-| 0 | Housekeeping and continuity system | Done (2026-12-07) |
+| 0 | Housekeeping and continuity system | Done (2026-12-07), merged to `master` and pushed |
 | 1 | Foundation | Blocked: waiting for decisions D1–D6 |
 | 2–8 | Catalog through production readiness | Not started |

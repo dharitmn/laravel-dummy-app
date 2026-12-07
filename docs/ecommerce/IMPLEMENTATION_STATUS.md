@@ -26,8 +26,8 @@ Last updated: 2026-12-07 (end of Phase 0).
 - [x] Create `CLAUDE.md` and `docs/ecommerce/` documentation set (2026-12-07)
 - [x] Record approved architecture decisions A1–A8 and pending decisions D1–D6 (2026-12-07)
 - [x] Create this checklist (2026-12-07)
-- [ ] Merge `upgrade/nativephp-mobile-v4` into `master` — waiting for owner approval
-- [ ] Push to `origin` so other machines can continue — waiting for owner approval
+- [x] Merge `upgrade/nativephp-mobile-v4` into `master` (fast-forward, 2026-12-07)
+- [x] Push `master` to `origin` (2026-12-07)
 
 ## Phase 1 — Foundation  `[!] blocked on D1, D2, D4`
 

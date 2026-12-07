@@ -15,7 +15,8 @@ test result, and anything left unfinished. Product release notes live in the roo
 - Recorded approved architecture decisions A1–A8 and pending decisions D1–D6.
 - No application code, migrations or data were changed.
 - Tests: 26 passed before the commits (no code changed afterwards).
-- Not done, waiting for the owner: merge into `master`, push to `origin`, decisions D1–D6.
+- Merged `upgrade/nativephp-mobile-v4` into `master` (fast-forward) and pushed to `origin`.
+- Still waiting for the owner: decisions D1–D6.
 
 ## 2026-10-29 — Dependency update
 
