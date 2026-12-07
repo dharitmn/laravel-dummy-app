@@ -201,6 +201,39 @@ class StorefrontCatalogService
     }
 
     /**
+     * A category shoppers can open: active, with every ancestor active. Null otherwise.
+     */
+    public function findCategory(string $slug): ?Category
+    {
+        $category = Category::query()->active()->where('slug', $slug)->first();
+
+        return $category !== null && in_array($category->id, $this->visibleCategoryIds(), true) ? $category : null;
+    }
+
+    /**
+     * The subtree of the category tree under $slug (its "children" list), or [] if absent.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function childrenOf(string $slug): array
+    {
+        $find = function (array $nodes) use (&$find, $slug): ?array {
+            foreach ($nodes as $node) {
+                if ($node['slug'] === $slug) {
+                    return $node['children'];
+                }
+                if (($found = $find($node['children'])) !== null) {
+                    return $found;
+                }
+            }
+
+            return null;
+        };
+
+        return $find($this->categoryTree()) ?? [];
+    }
+
+    /**
      * Ids of active categories whose ancestors are all active.
      *
      * @return list<int>

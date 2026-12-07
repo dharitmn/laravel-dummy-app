@@ -23,14 +23,32 @@ class ProductFilterRequest extends FormRequest
      */
     public function rules(): array
     {
-        $search = $this->routeIs('api.shop.products.search');
+        $rules = self::filterRules();
 
+        if ($this->routeIs('api.shop.products.search')) {
+            $rules['q'][0] = 'required';
+        }
+
+        if ($this->filled('min_price')) {
+            $rules['max_price'][] = 'gte:min_price';
+        }
+
+        return $rules;
+    }
+
+    /**
+     * The filter rules, shared with the storefront website's product listing.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function filterRules(): array
+    {
         return [
-            'q' => [$search ? 'required' : 'nullable', 'string', 'min:2', 'max:100'],
+            'q' => ['nullable', 'string', 'min:2', 'max:100'],
             'category' => ['nullable', 'string', 'max:255'],
             'brand' => ['nullable', 'string', 'max:500'],
             'min_price' => ['nullable', 'numeric', 'min:0'],
-            'max_price' => ['nullable', 'numeric', 'min:0', Rule::when($this->filled('min_price'), 'gte:min_price')],
+            'max_price' => ['nullable', 'numeric', 'min:0'],
             'in_stock' => ['nullable', 'boolean'],
             'featured' => ['nullable', 'boolean'],
             'sort' => ['nullable', Rule::in(StorefrontCatalogService::SORTS)],

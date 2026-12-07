@@ -45,9 +45,13 @@ class AppServiceProvider extends ServiceProvider
             ? Password::min(10)->letters()->mixedCase()->numbers()->uncompromised()
             : Password::min(8));
 
-        // Storefront header: units in this visitor's cart (guest or signed-in shopper).
+        // Storefront header: units in this visitor's cart (guest or signed-in shopper) and
+        // the top-level categories for the navigation bar.
         View::composer('components.shop-layout', function ($view) {
-            $view->with('cartCount', app(\App\Modules\Cart\Support\StorefrontCart::class)->count());
+            $view->with([
+                'cartCount' => app(\App\Modules\Cart\Support\StorefrontCart::class)->count(),
+                'navCategories' => app(\App\Modules\Catalog\Services\StorefrontCatalogService::class)->categoryTree(),
+            ]);
         });
 
         RateLimiter::for('api', function (Request $request) {

@@ -69,8 +69,9 @@ class AdminRoutesTest extends TestCase
         $this->assertSame(url('/admin/login'), route('login'));
     }
 
-    public function test_the_root_sends_staff_to_the_admin(): void
+    public function test_the_root_is_the_storefront_even_for_signed_in_staff(): void
     {
-        $this->get('/')->assertRedirect('/admin');
+        $this->get('/')->assertOk()->assertSee('New arrivals');
+        $this->actingAs($this->admin(), 'web')->get('/')->assertOk()->assertDontSee('href="'.route('dashboard').'"', false);
     }
 }

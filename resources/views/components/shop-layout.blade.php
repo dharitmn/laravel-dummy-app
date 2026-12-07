@@ -15,7 +15,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ? $title.' | ' : '' }}{{ config('app.name') }}</title>
     @if ($description)
-        <meta name="description" content="{{ \Illuminate\Support\Str::limit(strip_tags($description), 160) }}">
+        <meta name="description" content="{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::squish(strip_tags($description)), 160) }}">
     @endif
     @if ($canonical)
         <link rel="canonical" href="{{ $canonical }}">
@@ -71,15 +71,16 @@
             </nav>
         </div>
 
-        @isset($categories)
+        @if (Route::has('shop.categories.show') && ! empty($navCategories))
             <nav class="border-t border-gray-100" aria-label="Categories">
                 <div class="mx-auto flex max-w-7xl gap-6 overflow-x-auto px-4 py-2 text-sm sm:px-6 lg:px-8">
-                    @foreach ($categories as $category)
-                        <a href="{{ route('shop.categories.show', $category['slug']) }}" class="whitespace-nowrap text-gray-600 hover:text-indigo-600">{{ $category['name'] }}</a>
+                    <a href="{{ route('shop.products.index') }}" class="whitespace-nowrap font-medium text-gray-900 hover:text-indigo-600">All products</a>
+                    @foreach ($navCategories as $navCategory)
+                        <a href="{{ route('shop.categories.show', $navCategory['slug']) }}" class="whitespace-nowrap text-gray-600 hover:text-indigo-600">{{ $navCategory['name'] }}</a>
                     @endforeach
                 </div>
             </nav>
-        @endisset
+        @endif
     </header>
 
     <main class="flex-1">
