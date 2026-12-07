@@ -8,7 +8,9 @@ use App\Models\User;
 use App\Modules\Account\Models\ShopperAccount;
 use App\Modules\Account\Models\ShopperAddress;
 use App\Modules\Account\Policies\ShopperAccountPolicy;
+use App\Modules\Marketing\Models\Banner;
 use App\Modules\Marketing\Models\Coupon;
+use App\Modules\Marketing\Policies\BannerPolicy;
 use App\Modules\Marketing\Policies\CouponPolicy;
 use App\Modules\Account\Policies\ShopperAddressPolicy;
 use App\Modules\Auth\Listeners\LogFailedLogin;
@@ -64,6 +66,7 @@ class ModuleServiceProvider extends ServiceProvider
         ShopperAddress::class => ShopperAddressPolicy::class,
         ShippingMethod::class => ShippingMethodPolicy::class,
         Coupon::class => CouponPolicy::class,
+        Banner::class => BannerPolicy::class,
     ];
 
     public function register(): void
