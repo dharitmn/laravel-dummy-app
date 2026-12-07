@@ -30,7 +30,8 @@ Commits: `d7e3184` (1.1–1.2), `b7c3ce3` (1.3–1.5), `6995c3f` (1.6), `8b197ff
 - **New known issues.** K17 (default admin on fresh server installs), K18 (shopper reset
   not wired), K19 (role seeder resets seeded roles), K20 (artisan test exit code with a
   custom config). K1 and K2 narrowed.
-- **Waiting for the owner.** Review, then merge into `master`.
+- **Merged.** The owner reviewed and merged the branch into `master` through GitHub pull
+  request #1 (merge commit `d187a49`).
 
 ## 2026-12-07 — Phase 0: owner decisions recorded
 

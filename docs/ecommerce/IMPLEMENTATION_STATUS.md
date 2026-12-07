@@ -4,8 +4,7 @@ Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blo
 Only tick an item when the code exists, tests pass and the docs describe it.
 Decision references (D1–D6, A1–A12) point to `DECISIONS.md`.
 
-Last updated: 2026-12-07 (Phase 1 complete on branch `feature/ecommerce-phase-1`,
-waiting for owner review before merging into `master`).
+Last updated: 2026-12-07 (Phase 1 complete and merged into `master`; Phase 2 not started).
 
 ## Test suites
 
@@ -38,7 +37,7 @@ waiting for owner review before merging into `master`).
 - [x] Record owner decisions D1–D6 as Approved, with implementation approaches
 - [x] Update overview, architecture, database schema, API docs and this checklist for D1–D6
 
-## Phase 1 — Foundation  `[x] complete 2026-12-07, awaiting owner review`
+## Phase 1 — Foundation  `[x] complete and merged 2026-12-07`
 
 Branch: `feature/ecommerce-phase-1`.
 
@@ -65,7 +64,7 @@ Branch: `feature/ecommerce-phase-1`.
 - [x] 1.10 Docs updated; main and MySQL suites green; migrations applied to the local dev
       database and smoke-tested on `dummy.test` (portal pages, staff API on both
       prefixes, shopper API guards)
-- [ ] Owner review, then merge `feature/ecommerce-phase-1` into `master` and push
+- [x] Owner review and merge into `master` via pull request #1 (merge commit `d187a49`)
 
 ## Phase 2 — Catalog
 
