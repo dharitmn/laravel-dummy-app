@@ -8,6 +8,8 @@ use App\Modules\Account\Models\ShopperAccount;
 use App\Modules\Order\Enums\FulfilmentStatus;
 use App\Modules\Order\Enums\OrderStatus;
 use App\Modules\Order\Enums\PaymentStatus;
+use App\Modules\Payment\Models\Payment;
+use App\Modules\Payment\Models\Refund;
 use App\Modules\Shared\Concerns\HasUuid;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -93,6 +95,21 @@ class Order extends Model
     public function histories(): HasMany
     {
         return $this->hasMany(OrderStatusHistory::class)->orderBy('id');
+    }
+
+    public function shipment(): HasOne
+    {
+        return $this->hasOne(Shipment::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->orderBy('id');
+    }
+
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class)->orderBy('id');
     }
 
     public function isCashOnDelivery(): bool

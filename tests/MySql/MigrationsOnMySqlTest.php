@@ -22,6 +22,9 @@ class MigrationsOnMySqlTest extends MySqlTestCase
             'hsn_codes', 'categories', 'brands', 'attributes', 'attribute_values',
             'products', 'product_variants', 'variant_attribute_values', 'product_images',
             'warehouses', 'inventories', 'stock_movements',
+            'shopper_addresses', 'carts', 'cart_items', 'wishlists', 'shipping_methods', 'coupons', 'coupon_usages',
+            'orders', 'order_items', 'order_addresses', 'order_status_histories',
+            'payments', 'payment_webhook_events', 'refunds', 'shipments',
         ] as $table) {
             $this->assertTrue(Schema::hasTable($table), "Missing table {$table}");
         }

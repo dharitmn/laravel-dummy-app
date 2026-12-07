@@ -7,4 +7,5 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', 'audience:shopper'])->group(function () {
     Route::get('orders', [ShopperOrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{order}', [ShopperOrderController::class, 'show'])->name('orders.show');
+    Route::post('orders/{order}/cancel', [ShopperOrderController::class, 'cancel'])->name('orders.cancel');
 });

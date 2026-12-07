@@ -23,8 +23,12 @@ use App\Modules\Order\Models\OrderStatusHistory;
 use App\Modules\Order\Notifications\OrderPlacedNotification;
 use App\Modules\Order\Services\OrderHistory;
 use App\Modules\Order\Services\OrderNumberGenerator;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\DetectsConcurrencyErrors;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Turns the shopper's cart into an order (decision A7):
@@ -38,6 +42,8 @@ use Illuminate\Support\Facades\DB;
  */
 class OrderPlacementService
 {
+    use DetectsConcurrencyErrors;
+
     /** Razorpay's smallest order amount is ₹1.00 (100 paise). */
     public const MIN_ONLINE_AMOUNT = 100;
 
@@ -114,6 +120,16 @@ class OrderPlacementService
             $existing = $this->findByKey($shopper, $idempotencyKey) ?? throw $e;
 
             return $this->replay($existing, $hash);
+        } catch (DeadlockException|QueryException $e) {
+            // Another checkout held the stock rows too long (lock wait timeout or deadlock).
+            // Nothing was saved; the same Idempotency-Key can be sent again safely.
+            if (! $e instanceof DeadlockException && ! $this->causedByConcurrencyError($e)) {
+                throw $e;
+            }
+
+            Log::warning('Checkout gave up waiting for a lock.', ['shopper' => $shopper->id, 'error' => $e->getMessage()]);
+
+            throw new CheckoutRuleViolation('Many people are checking out right now. Please try again in a moment.');
         }
 
         if ($result['created'] && $result['order']->isCashOnDelivery()) {

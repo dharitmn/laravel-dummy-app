@@ -7,6 +7,7 @@ namespace App\Modules\Order\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Modules\Order\Http\Resources\OrderResource;
 use App\Modules\Order\Models\Order;
+use App\Modules\Order\Services\OrderLifecycleService;
 use App\Modules\Shared\Concerns\ApiResponses;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,6 +35,22 @@ class ShopperOrderController extends Controller
     public function show(Request $request, string $order): JsonResponse
     {
         return $this->success(new OrderResource($this->own($request, $order)->load(['items', 'addresses', 'histories'])));
+    }
+
+    /**
+     * The shopper cancels their own order (allowed until it is packed). Stock goes back
+     * and an online payment is refunded in full.
+     */
+    public function cancel(Request $request, string $order, OrderLifecycleService $lifecycle): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:255']]);
+
+        $cancelled = $lifecycle->cancel($this->own($request, $order), $data['reason'] ?? 'Cancelled by the customer.');
+
+        return $this->success(
+            new OrderResource($cancelled->load(['items', 'addresses', 'histories'])),
+            (float) $cancelled->refunded_total > 0 ? 'Order cancelled. Your refund has been started.' : 'Order cancelled.',
+        );
     }
 
     public static function findOwn(Request $request, string $uuid): Order

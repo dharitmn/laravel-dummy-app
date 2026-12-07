@@ -22,6 +22,8 @@ use App\Modules\Customer\Models\Customer;
 use App\Modules\Customer\Policies\CustomerPolicy;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Policies\InventoryPolicy;
+use App\Modules\Order\Models\Order;
+use App\Modules\Order\Policies\OrderPolicy;
 use App\Modules\Project\Models\Project;
 use App\Modules\Project\Policies\ProjectPolicy;
 use App\Modules\RolePermission\Policies\RolePolicy;
@@ -53,6 +55,7 @@ class ModuleServiceProvider extends ServiceProvider
         Attribute::class => AttributePolicy::class,
         Product::class => ProductPolicy::class,
         Inventory::class => InventoryPolicy::class,
+        Order::class => OrderPolicy::class,
         ShopperAddress::class => ShopperAddressPolicy::class,
         ShippingMethod::class => ShippingMethodPolicy::class,
     ];
