@@ -55,7 +55,7 @@ No e-commerce code exists yet.
 
 ## Repository
 
-- Remote: `origin` on GitHub, configured as `dharititcc/laravel-dummy-app`. GitHub reports
-  the repository moved to `dharitmn/laravel-dummy-app`; the old URL redirects.
+- Remote: `origin` = `https://github.com/dharitmn/laravel-dummy-app.git` (the repository
+  moved from `dharititcc/laravel-dummy-app`; the old URL still redirects).
 - Main branch: `master` (contains all work up to the end of Phase 0). Phase work happens
   on `feature/ecommerce-phase-<n>` branches merged into `master` after review.

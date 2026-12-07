@@ -16,6 +16,7 @@ test result, and anything left unfinished. Product release notes live in the roo
 - No application code, migrations or data were changed.
 - Tests: 26 passed before the commits (no code changed afterwards).
 - Merged `upgrade/nativephp-mobile-v4` into `master` (fast-forward) and pushed to `origin`.
+- Updated `origin` to the new GitHub location `dharitmn/laravel-dummy-app`.
 - Still waiting for the owner: decisions D1–D6.
 
 ## 2026-10-29 — Dependency update

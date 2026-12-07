@@ -6,7 +6,7 @@ Last updated: 2026-12-07, end of Phase 0. Rewrite this file at the end of every 
 
 - Branch: `master`, pushed to `origin`. It contains the NativePHP v4 upgrade and this documentation.
 - `origin/upgrade/nativephp-mobile-v4` is stale at `4f4a101`; the work is fully in `master`. Delete that remote branch only with owner approval.
-- GitHub reports the repository moved to `https://github.com/dharitmn/laravel-dummy-app.git`. The old URL redirects. Update the remote with `git remote set-url origin <new url>` once the owner confirms.
+- Remote `origin` is `https://github.com/dharitmn/laravel-dummy-app.git` (updated 2026-12-07). A clone made from the old `dharititcc` URL still works through GitHub redirects, but should be updated with `git remote set-url origin https://github.com/dharitmn/laravel-dummy-app.git`.
 - Phase 1 cannot start until the project owner answers decisions D1, D2 and D4.
 
 ## Next task 1 — get owner input (blocking)
