@@ -12,10 +12,17 @@
                             @foreach ($settings as $setting)
                                 <div class="grid grid-cols-1 items-center gap-2 sm:grid-cols-3">
                                     <x-label :for="$setting->key" class="sm:col-span-1">
-                                        {{ str($setting->key)->after('.')->replace('_', ' ')->ucfirst() }}
+                                        {{ $setting->label() }}
                                     </x-label>
                                     <div class="sm:col-span-2">
-                                        @if ($setting->type === 'boolean')
+                                        @if ($setting->key === 'store.state_code')
+                                            <x-select :id="$setting->key" name="settings[{{ $setting->key }}]" :disabled="! auth()->user()->can('settings.update')">
+                                                <option value="">Select the seller's GST state</option>
+                                                @foreach (config('india.gst_states') as $code => $stateName)
+                                                    <option value="{{ $code }}" @selected(old('settings.'.$setting->key, $setting->value) === (string) $code)>{{ $code }} — {{ $stateName }}</option>
+                                                @endforeach
+                                            </x-select>
+                                        @elseif ($setting->type === 'boolean')
                                             <input type="hidden" name="settings[{{ $setting->key }}]" value="0">
                                             <x-checkbox :id="$setting->key" name="settings[{{ $setting->key }}]" value="1" :checked="(bool) old('settings.'.$setting->key, $setting->typedValue())" :disabled="! auth()->user()->can('settings.update')" />
                                         @else
