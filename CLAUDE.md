@@ -18,8 +18,9 @@ mobile app) that is being transformed, in phases, into an e-commerce platform:
 Approved direction (details in `docs/ecommerce/DECISIONS.md`): Indian market, INR, GST
 (CGST + SGST or IGST) with configurable HSN rates; Razorpay and cash on delivery; shoppers
 in `shopper_accounts` with their own `customer` guard, staff in `users`; the CRM is retired
-with its data preserved; the staff mobile app is replaced by a customer app. Never
-hardcode tax rates, shipping charges or credentials.
+with its data preserved; the staff mobile app is replaced by a customer app; GST invoices
+are issued when an order ships, and credit notes are out of scope (D9: never build them
+unless the owner asks). Never hardcode tax rates, shipping charges or credentials.
 
 ## 2. Start of every session (mandatory)
 

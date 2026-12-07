@@ -659,12 +659,6 @@ columns and constraints; every table also has `id` and timestamps.
   own `idempotency_key`; `shipments` has no `status` or `shipping_method_id` (the order
   status and `orders.shipping_method_*` carry them) and is limited to one per order.
 
-### Credit notes [not scheduled] (K35)
-
-| Table | Key columns and constraints |
-| --- | --- |
-| credit_notes | invoice_id FK, number unique (own series), financial_year, issued_at, reason, totals; one per refund or return after an invoice |
-
 ### Reviews [Phase 6]
 
 | Table | Key columns and constraints |

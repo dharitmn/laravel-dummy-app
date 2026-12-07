@@ -471,7 +471,7 @@ the order ships.
 - If the store GSTIN is not set, the invoice is still issued and shows a warning.
 - Staff open a printable page from the order; shoppers get it from the API with a link
   that works for 30 minutes without signing in. Saving as PDF is done by the browser.
-- Credit notes for returns are not built yet (K35).
+- Credit notes are out of scope (D9).
 
 ### A20. Admin sales operations — Approved 2026-12-07 (Phase 5)
 
@@ -502,3 +502,32 @@ the order ships.
   `php artisan crm:restore <file>`, which inserts missing rows only.
 - **Logging.** `BusinessRuleViolation` is not reported (K34 fixed); gateway and refund
   failures are still logged where they happen.
+
+### D9. Credit notes are out of scope — Approved 2026-12-07 (owner)
+
+**Owner direction:** credit notes are removed from scope. Do not implement them, and do not
+add credit-note tables, models, migrations, APIs or admin screens, in this or any later
+phase, unless the owner explicitly asks for them. Keep normal payment refunds and order
+cancellation, and keep proper payment and refund records.
+
+**What this means for the code (no change needed; this is how it works today):**
+- An invoice (D8) is final once issued. Cancelling an order before it ships issues no
+  invoice; returning or refunding an order after it ships leaves the invoice unchanged.
+- Refunds and cancellations keep working as built in Phase 4 (A16, A17): full refunds on
+  cancellation, partial refunds by staff, returns with optional restock and refund.
+- The payment and refund record is:
+  - `payments`: every gateway payment attempt with amount, status, method, error, the raw
+    gateway response and capture time;
+  - `refunds`: every refund with amount, reason, status, its own idempotency key, the
+    gateway refund id, the staff member who asked for it, error, raw response and the time
+    it was processed;
+  - `orders.refunded_total` and `orders.payment_status` (`partially_refunded`,
+    `refunded`), kept in step by `RefundService` under a row lock;
+  - `order_status_histories` for cancellations and returns, with the actor and note;
+  - `payment_webhook_events`, the ledger of every gateway webhook received.
+  No code deletes `payments` or `refunds` rows, and an order that has them cannot be
+  deleted (the foreign keys restrict it).
+- The sales report counts refunds on the day they were processed; the GST figures come
+  from invoices issued in the period and are not reduced by later returns (K35).
+- Any GST adjustment for a return after shipping is the accountant's work outside the
+  system.

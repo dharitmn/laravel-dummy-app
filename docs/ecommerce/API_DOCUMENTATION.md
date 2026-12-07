@@ -156,7 +156,7 @@ return the same `InvoiceResource`:
   `/invoices/{uuid}` that needs no sign-in (route `invoices.signed`, limiter `30,1`).
 
 Invoice numbers are never reused and never change. Cancelling or returning after shipping
-leaves the invoice as it is (credit notes are not built, `KNOWN_ISSUES.md` K35).
+leaves the invoice as it is (decision D9; refunds are recorded separately).
 
 ### Sales and GST report (Phase 5, `GET /reports/sales`)
 

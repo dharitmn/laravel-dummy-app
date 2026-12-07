@@ -67,7 +67,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="mt-6 text-xs text-gray-500 dark:text-gray-400">Invoices are issued when orders ship. Returns are not netted off here (no credit notes yet).</p>
+            <p class="mt-6 text-xs text-gray-500 dark:text-gray-400">Invoices are issued when orders ship. Returns after shipping are not netted off here; refunds are in the refunds column.</p>
         </x-card>
 
         <x-card title="Top products">

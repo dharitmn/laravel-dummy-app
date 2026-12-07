@@ -2,10 +2,10 @@
 
 Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blocked.
 Only tick an item when the code exists, tests pass and the docs describe it.
-Decision references (D1–D8, A1–A20) point to `DECISIONS.md`.
+Decision references (D1–D9, A1–A20) point to `DECISIONS.md`.
 
-Last updated: 2026-12-07 (Phase 5 complete on `feature/ecommerce-phase-5`, awaiting the
-owner's review and merge; Phase 4 and its wrap-up are merged).
+Last updated: 2026-12-07 (Phase 5 merged through pull request #6; credit notes removed
+from scope by decision D9; Phase 6 waits for the owner's go-ahead).
 
 ## Test suites
 
@@ -197,7 +197,7 @@ admin screens (K30, Phase 5); order, payment and refund admin screens (K33, Phas
 tax invoices (Phase 5); Razorpay test-mode run with real test keys (K31); partial returns,
 split shipments and cash refunds (K29).
 
-## Phase 5 — Admin sales operations and dashboard  `[x] complete 2026-12-07, awaiting merge`
+## Phase 5 — Admin sales operations and dashboard  `[x] complete and merged 2026-12-07`
 
 Branch: `feature/ecommerce-phase-5`, from `master` after the Phase 4 wrap-up merge.
 Rules in decisions D8 (invoices, owner) and A20 (admin sales operations).
@@ -241,15 +241,20 @@ Rules in decisions D8 (invoices, owner) and A20 (admin sales operations).
       endpoints and signed link, report, dashboard, every new admin screen and CSV,
       `crm:backup`), then every test row removed; CRM data unchanged (2 users, 26 customers,
       38 projects)
-- [ ] Owner review and merge into `master`
+- [x] Owner review and merge into `master` via pull request #6 (merge commit `ec86f62`);
+      330 tests pass on the merged `master`
 - [ ] Owner switches the CRM web portal off in production (`NEXT_STEPS.md`, after
       `crm:backup`)
 
 Moved out of Phase 5 (not built, nothing marked done): product reviews (Phase 6, with the
 storefront that shows them); dashboard charts (the report has a by-day table); an activity
 log screen (`activity.view` exists, no screen yet); discounts other than coupons (sale
-prices are the variant `price` against `mrp`); credit notes for returns after an invoice
-(K35). Featured products already exist (Phase 2 `is_featured`, Phase 4 `featured` filter).
+prices are the variant `price` against `mrp`). Featured products already exist (Phase 2
+`is_featured`, Phase 4 `featured` filter).
+
+Out of scope (decision D9, owner): credit notes. They are not on the roadmap for any phase
+and are not built unless the owner asks. Refunds, cancellations and their payment and
+refund records stay as built in Phase 4.
 
 ## Phase 6 — Storefront website
 

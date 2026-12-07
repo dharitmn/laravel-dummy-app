@@ -1,26 +1,27 @@
 # Next steps
 
-Last updated: 2026-12-07, at the end of Phase 5. Rewrite this file at the end of every
-session.
+Last updated: 2026-12-07, after the Phase 5 merge and owner decision D9. Rewrite this file
+at the end of every session.
 
 ## Current position
 
-- Phases 0–4 and the Phase 4 wrap-up are merged into `master` (pull requests #1–#5).
-- Phase 5 (admin sales operations and dashboard) is complete on
-  `feature/ecommerce-phase-5`: commits `6bc0770` (5.1) to `66af49f` (5.8) plus the
-  top-products and documentation commit. **Not merged yet.** Details in
-  `IMPLEMENTATION_STATUS.md` and `CHANGELOG.md`.
-- Main suite and MySQL suite pass (counts in `IMPLEMENTATION_STATUS.md`).
+- Phases 0–5 are merged into `master` (pull requests #1–#6; Phase 5 merge commit
+  `ec86f62`). The full suite passes on the merged code (330 tests; MySQL suite 13).
+- Decision **D9** (owner): credit notes are out of scope. Do not build credit-note tables,
+  models, migrations, APIs or screens in any phase unless the owner asks. Refunds and
+  cancellations stay as they are. The branch `docs/credit-notes-out-of-scope` records D9
+  and the Phase 5 merge in the docs; it waits for the owner's merge.
 - The local dev database `dummy` has every Phase 5 migration applied. The CRM switch is on
   (`CRM_WEB_ENABLED` and `CRM_API_ENABLED` unset, default `true`).
 - Phase 6 has not started. The owner gives the go-ahead for each phase.
 
-## Next task 1 — owner: review and merge Phase 5, then deploy
+## Next task 1 — owner: deploy Phase 5
 
-1. Open a pull request from `feature/ecommerce-phase-5` into `master`
-   (`https://github.com/dharitmn/laravel-dummy-app/compare/master...feature/ecommerce-phase-5`;
-   `gh` is not installed on the development machine), review, merge.
-2. On each server after the merge: `git pull`, `composer install --no-dev`,
+1. Merge `docs/credit-notes-out-of-scope` (documentation and one line of report text; no
+   migrations):
+   `https://github.com/dharitmn/laravel-dummy-app/compare/master...docs/credit-notes-out-of-scope`
+   (`gh` is not installed on the development machine).
+2. On each server: `git pull`, `composer install --no-dev`,
    `npm run build`, `php artisan migrate` (four additive migrations `500001`–`500004`:
    permissions, invoice settings, `banners`, `invoices` and `invoice_sequences`), then
    `php artisan optimize:clear` (or `optimize` if routes and config are cached).
@@ -62,15 +63,13 @@ Do this when the owner is ready; nothing is deleted and it can be undone at once
   route layout, so it needs an answer before Phase 6 starts.
 - **Product reviews** (moved from Phase 5): only shoppers who bought the product, or any
   signed-in shopper? Published at once, or after staff approval?
-- **Credit notes** (K35): needed at launch for returns and refunds after an invoice, or can
-  the accountant issue them outside the system for now?
 - Still open: line-level returns and cash refunds (K29), shoppers cannot be blocked (K38),
   K25 (deleting a variant that has stock), the first super-admin
   (`php artisan staff:grant-super-admin`).
 
 ## Next task 3 — Phase 6 (storefront website), after the go-ahead and the storefront address answer
 
-Read `DECISIONS.md` D2, A16–A20 and `API_DOCUMENTATION.md` Part 2 first. The storefront is
+Read `DECISIONS.md` D2, A16–A20, D9 and `API_DOCUMENTATION.md` Part 2 first. The storefront is
 Livewire 4 + Blade on the `customer` session guard and must call the same services as the
 shopper API (`StorefrontCatalogService`, `CartService`, `PricingService`,
 `OrderPlacementService`, `PaymentService`, `OrderLifecycleService`, `InvoiceService`,

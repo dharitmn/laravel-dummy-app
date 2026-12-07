@@ -177,7 +177,7 @@ Follow the existing `app/Modules/<Module>` layout:
 
 | Module | Responsibility |
 | --- | --- |
-| Account, Catalog, Inventory, Cart, Wishlist, Checkout, Order, Payment, Shipping, Marketing, Report | Built (Phases 1–5, see section 1). Still to come on them: the storefront `customer` guard pages (Phase 6), credit notes (Order, not scheduled, K35), courier integrations (Shipping, later) |
+| Account, Catalog, Inventory, Cart, Wishlist, Checkout, Order, Payment, Shipping, Marketing, Report | Built (Phases 1–5, see section 1). Still to come on them: the storefront `customer` guard pages (Phase 6), courier integrations (Shipping, later) |
 | Review | Product reviews and ratings |
 | Storefront | Customer-facing website pages and layout |
 

@@ -4,6 +4,21 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-07 — Credit notes removed from scope (branch `docs/credit-notes-out-of-scope`)
+
+- Phase 5 merged into `master` through pull request #6 (merge commit `ec86f62`); the full
+  suite passes on the merged code (330 tests).
+- Owner decision **D9**: credit notes are out of scope. No tables, models, migrations, APIs
+  or screens for them, now or later, unless the owner asks. Refunds and cancellations stay
+  as they are; D9 lists the payment and refund records the system keeps.
+- Docs: D8 points to D9; K35 rewritten as approved behaviour; the proposed `credit_notes`
+  table removed from `DATABASE_SCHEMA.md`; credit notes removed from the roadmap
+  (`IMPLEMENTATION_STATUS.md`), `NEXT_STEPS.md`, `ARCHITECTURE.md`, `CLAUDE.md` and
+  `API_DOCUMENTATION.md`.
+- Sales report screen: the GST note no longer says "no credit notes yet".
+- There is no `DEVELOPMENT_ROADMAP.md`; the roadmap is the phase checklist in
+  `IMPLEMENTATION_STATUS.md`.
+
 ## 2026-12-07 — Phase 5: admin sales operations and dashboard (branch `feature/ecommerce-phase-5`)
 
 Commits: `6bc0770` (5.1 orders admin, permissions, invoice settings), `3d3c310` (5.2
@@ -55,7 +70,8 @@ invoices), `98ec0c3` (5.6 dashboard and report), `27abdde` (5.7 CRM switch), `66
   removed or restored afterwards (CRM data unchanged).
 
 Not built in Phase 5 (moved, see `IMPLEMENTATION_STATUS.md`): product reviews, dashboard
-charts, an activity log screen, non-coupon discounts, credit notes (K35).
+charts, an activity log screen, non-coupon discounts, credit notes (later removed from
+scope by D9).
 
 ## 2026-12-07 — Phase 4: commerce engine and customer API (branch `feature/ecommerce-phase-4`)
 

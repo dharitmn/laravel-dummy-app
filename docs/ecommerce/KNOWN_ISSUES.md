@@ -182,11 +182,13 @@ refunds of orphan payments (A17) retry on their own when the webhook is redelive
 
 ## Admin sales operations (Phase 5)
 
-**K35. No credit notes.**
-An invoice is issued when an order ships (D8). If the order is later returned, the invoice
-stays and no credit note is issued; the GST section of the sales report counts invoices
-only and does not net off returns. Until credit notes are built, the accountant raises them
-outside the system for returned orders (the order list filtered by "Returned").
+**K35. GST figures do not net off returns (by decision D9).**
+An invoice is issued when an order ships (D8) and is final. If the order is later returned
+or refunded, the invoice stays, and the GST section of the sales report still counts it.
+Refunds appear in the report's refund column on the day they were processed. Any GST
+adjustment for returns is handled outside the system; the order list filtered by
+"Returned" and the refunds on each order give the accountant what they need. This is the
+approved behaviour, not a planned fix.
 
 **K36. Reports add up orders in PHP.**
 The sales report reads the period's orders and refunds and groups them by day in PHP, so
