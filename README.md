@@ -2,6 +2,8 @@
 
 A single Laravel 13 codebase that powers both a **web portal** (Blade + Livewire + Tailwind) and a **native mobile app** for Android & iOS (NativePHP Mobile v4). Models, services, repositories, validation, policies and the database are shared; only the presentation layers differ.
 
+> **Project documentation and continuity.** This project is being transformed into an e-commerce platform in reviewed phases. Before working on it, read [`CLAUDE.md`](CLAUDE.md) and [`docs/ecommerce/README.md`](docs/ecommerce/README.md), which hold the rules, decisions, status and the exact next task.
+
 ## Stack
 
 | Layer | Technology |

@@ -8,13 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
--
+- Project continuity documentation: `CLAUDE.md` and `docs/ecommerce/` (overview, architecture, database schema, API, status, decisions, known issues, next steps).
+- Laravel Telescope for local development (never registered inside the mobile app).
 
 ### Changed
--
+- Upgraded to NativePHP Mobile 4.6.1 with PHP `^8.4`; the app boots in WebView mode at `/mobile/dashboard`.
+- Dependencies updated within constraints (Laravel 13.39, Livewire 4.4.8, Vite 8.3).
+- Mobile login shows the underlying error when `APP_DEBUG` is on.
 
 ### Fixed
--
+- Mobile app called `127.0.0.1` for the API because the shell overrides `APP_URL`; `MOBILE_API_BASE_URL` is used again.
+- Telescope crashed the mobile app (`gethostname()` missing on Android PHP).
 
 ## [1.1.0] - 2026-08-11
 
