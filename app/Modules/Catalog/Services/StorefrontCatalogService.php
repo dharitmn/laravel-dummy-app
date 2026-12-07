@@ -27,9 +27,6 @@ class StorefrontCatalogService
 
     public const MAX_PER_PAGE = 48;
 
-    /** @var list<int>|null per-request memo */
-    private ?array $visibleCategoryIds = null;
-
     public function __construct(
         protected CategoryService $categories,
         protected StockService $stock,
@@ -149,6 +146,36 @@ class StorefrontCatalogService
     }
 
     /**
+     * The sellable variants among $variantIds, keyed by variant id, each with its product
+     * loaded and "available" set. Variants that are inactive, deleted or belong to a product
+     * that is not sellable are left out. Used by the cart and checkout.
+     *
+     * @param  iterable<int>  $variantIds
+     * @return Collection<int, ProductVariant>
+     */
+    public function sellableVariants(iterable $variantIds): Collection
+    {
+        $ids = collect($variantIds)->map(fn ($id) => (int) $id)->unique()->values();
+
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+
+        $productIds = ProductVariant::query()->whereIn('id', $ids)->where('is_active', true)->pluck('product_id');
+
+        $products = $this->products()
+            ->whereIn('products.id', $productIds)
+            ->with(['hsnCode', 'variants' => fn ($query) => $query->where('is_active', true)->with('attributeValues.attribute')])
+            ->get();
+        $this->attachStock($products);
+
+        return $products
+            ->flatMap(fn (Product $product) => $product->variants->each(fn (ProductVariant $v) => $v->setRelation('product', $product)))
+            ->filter(fn (ProductVariant $variant) => $ids->contains($variant->id))
+            ->keyBy('id');
+    }
+
+    /**
      * Active categories as a nested tree. A category under an inactive parent is hidden
      * with its parent.
      *
@@ -180,10 +207,6 @@ class StorefrontCatalogService
      */
     public function visibleCategoryIds(): array
     {
-        if ($this->visibleCategoryIds !== null) {
-            return $this->visibleCategoryIds;
-        }
-
         $byParent = Category::query()->active()->get(['id', 'parent_id'])
             ->groupBy(fn (Category $category) => (int) $category->parent_id);
         $ids = [];
@@ -196,7 +219,7 @@ class StorefrontCatalogService
             }
         }
 
-        return $this->visibleCategoryIds = $ids;
+        return $ids;
     }
 
     /**

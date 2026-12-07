@@ -35,3 +35,6 @@ Artisan::command('staff:grant-super-admin {email}', function (string $email) {
 
 // Remove API tokens that expired more than a day ago (config/auth.php api_tokens).
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+// Delete guest carts that expired (shop.guest_cart_days after their last change).
+Schedule::command('model:prune', ['--model' => [\App\Modules\Cart\Models\Cart::class]])->daily();

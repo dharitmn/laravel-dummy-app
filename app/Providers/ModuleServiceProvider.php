@@ -79,6 +79,7 @@ class ModuleServiceProvider extends ServiceProvider
     protected array $modules = [
         'Account',
         'Auth',
+        'Cart',
         'Catalog',
         'Customer',
         'Dashboard',
@@ -89,6 +90,7 @@ class ModuleServiceProvider extends ServiceProvider
         'RolePermission',
         'Settings',
         'User',
+        'Wishlist',
     ];
 
     protected function loadModuleRoutes(): void
