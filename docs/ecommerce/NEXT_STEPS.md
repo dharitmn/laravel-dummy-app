@@ -5,9 +5,10 @@ session.
 
 ## Current position
 
-- Branch `feature/ecommerce-phase-2` (from `master` at `e5f6f5b`), pushed to `origin` with a
-  pull request for the owner's review. Commits: `7ab20f3` (settings cache fix), `821cc18`
-  (catalog), `0809830` (dashboard CRM visibility), plus the docs commit.
+- Branch `feature/ecommerce-phase-2` (from `master` at `e5f6f5b`), pushed to `origin`. The
+  owner opens the pull request on GitHub (the GitHub CLI `gh` is not installed on the
+  development machine). Commits: `7ab20f3` (settings cache fix), `821cc18` (catalog),
+  `0809830` (dashboard CRM visibility), plus the docs commits.
 - Main suite: 132 tests passing. MySQL suite (`composer test-mysql`): 6 tests passing.
 - The local dev database `dummy` has all Phase 2 migrations applied. The catalog tables are
   empty (smoke-test data was removed).
@@ -54,4 +55,5 @@ Still open from Phase 1: nobody holds super-admin until the owner runs
 ## Before ending the next session
 
 Update `IMPLEMENTATION_STATUS.md`, this file and `CHANGELOG.md`; commit code and docs
-together; push the branch to `origin` and open a pull request for review.
+together; push the branch to `origin` and open a pull request for review (or give the owner
+the GitHub compare link if `gh` is not installed).
