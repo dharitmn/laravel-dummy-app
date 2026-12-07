@@ -121,7 +121,8 @@
                     </x-nav-link>
                 @endcan
             </x-nav-group>
-            {{-- CRM links stay until the CRM web retirement in Phase 5 (decision D1). --}}
+            {{-- Hidden once the CRM web pages are retired (crm.web_enabled, decision D1). --}}
+            @if (config('crm.web_enabled'))
             <x-nav-group title="CRM">
                 @can('customers.view')
                     <x-nav-link :href="route('customers.index')" :active="request()->routeIs('customers.*')">
@@ -136,6 +137,7 @@
                     </x-nav-link>
                 @endcan
             </x-nav-group>
+            @endif
             <x-nav-group title="System">
                 @can('users.view')
                     <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">

@@ -21,14 +21,16 @@ class DashboardService
     /**
      * Aggregate the numbers shown on both the web dashboard and mobile home.
      * CRM numbers are null for users who may not see customers or projects (for
-     * example the catalog roles), the same way users_total already works.
+     * example the catalog roles), the same way users_total already works, and when
+     * $withCrm is false: the web dashboard passes crm.web_enabled, the staff API
+     * crm.api_enabled (decision D1).
      *
      * @return array<string, mixed>
      */
-    public function stats(User $user): array
+    public function stats(User $user, bool $withCrm = true): array
     {
-        $customers = $user->can('customers.view');
-        $projects = $user->can('projects.view');
+        $customers = $withCrm && $user->can('customers.view');
+        $projects = $withCrm && $user->can('projects.view');
 
         $projectsByStatus = ! $projects ? collect() : Project::query()
             ->selectRaw('status, count(*) as total')
@@ -86,9 +88,9 @@ class DashboardService
      * Projects closest to their deadline, for the dashboard side panel. Empty for
      * users who may not see projects.
      */
-    public function upcomingDeadlines(User $user, int $limit = 5)
+    public function upcomingDeadlines(User $user, int $limit = 5, bool $withCrm = true)
     {
-        if (! $user->can('projects.view')) {
+        if (! $withCrm || ! $user->can('projects.view')) {
             return collect();
         }
 

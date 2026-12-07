@@ -46,6 +46,12 @@ class ProjectsTable extends Component
         $this->redirectRoute('projects.index', navigate: false);
     }
 
+    /** Runs on every request, including actions: retired CRM pages answer 404 (D1). */
+    public function boot(): void
+    {
+        abort_unless(config('crm.web_enabled'), 404);
+    }
+
     public function render(ProjectRepository $projects)
     {
         return view('livewire.projects-table', [

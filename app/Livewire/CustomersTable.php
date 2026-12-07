@@ -45,6 +45,12 @@ class CustomersTable extends Component
         $this->redirectRoute('customers.index', navigate: false);
     }
 
+    /** Runs on every request, including actions: retired CRM pages answer 404 (D1). */
+    public function boot(): void
+    {
+        abort_unless(config('crm.web_enabled'), 404);
+    }
+
     public function render(CustomerRepository $customers)
     {
         return view('livewire.customers-table', [

@@ -41,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'mobile.auth' => \App\Modules\Mobile\Http\Middleware\EnsureMobileAuthenticated::class,
             'audience' => \App\Modules\Shared\Http\Middleware\EnsureTokenAudience::class,
+            'crm' => \App\Modules\Shared\Http\Middleware\EnsureCrmEnabled::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -24,9 +24,9 @@ class DashboardController extends Controller
         $user = $request->user();
 
         return $this->success([
-            'stats' => $this->dashboard->stats($user),
+            'stats' => $this->dashboard->stats($user, (bool) config('crm.api_enabled')),
             'recent_activity' => $this->dashboard->recentActivity($user),
-            'upcoming_deadlines' => ProjectResource::collection($this->dashboard->upcomingDeadlines($user)),
+            'upcoming_deadlines' => ProjectResource::collection($this->dashboard->upcomingDeadlines($user, withCrm: (bool) config('crm.api_enabled'))),
         ]);
     }
 }
