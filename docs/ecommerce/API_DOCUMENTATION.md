@@ -52,7 +52,7 @@ minute per email and IP) on login, `6,1` on forgot-password, `api` overall.
 | POST | /auth/forgot-password | auth.forgot-password | sends a staff reset link |
 | POST | /auth/logout | auth.logout | revokes the current token |
 | GET | /auth/me | auth.me | current user with roles and permissions |
-| GET | /dashboard | dashboard | `dashboard.view` |
+| GET | /dashboard | dashboard | `dashboard.view`. Returns `stats`, `recent_activity`, `upcoming_deadlines`. CRM numbers in `stats` are `null`, `projects_by_status` is empty and `upcoming_deadlines` is `[]` for users without `customers.view` / `projects.view` (since Phase 2) |
 | GET, POST | /customers | customers.index / store | CRM. `customers.view` / `customers.create`. Query: search, status, per_page |
 | GET, PUT/PATCH, DELETE | /customers/{uuid} | customers.show / update / destroy | CRM. `customers.*`. Soft delete |
 | GET, POST | /projects | projects.index / store | CRM. `projects.view` / `projects.create`. Query: search, status, priority, customer, mine |
@@ -71,6 +71,10 @@ minute per email and IP) on login, `6,1` on forgot-password, `api` overall.
 | PUT | /profile/password | profile.password | |
 | POST | /profile/fcm-token | profile.fcm-token | stores device push token |
 | GET, PUT | /settings | settings.index / update | `settings.view` / `settings.update`. Store, tax and payment keys are validated (GSTIN format, state code, non-negative numbers) |
+
+There is no staff catalog API yet: the catalog is managed in the admin web screens
+(`/catalog/*`, Phase 2). Catalog services already return 422 JSON envelopes for rule
+violations, so API endpoints can be added on the same services when needed.
 
 Planned: **Phase 4** removes the legacy unprefixed mount. **Phase 7** switches off the CRM
 endpoints with `crm.api_enabled=false` (D1).

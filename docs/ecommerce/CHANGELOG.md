@@ -4,6 +4,43 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-07 — Phase 2: catalog (branch `feature/ecommerce-phase-2`)
+
+Commits: `7ab20f3` (settings cache fix), `821cc18` (catalog, 2.1–2.6), `0809830`
+(dashboard CRM visibility), plus the docs commit.
+
+- **Owner decision D7.** Later phases only add role permissions (K19 resolved). The role
+  seeder's `grant()` never revokes; the Phase 2 migration grants only catalog permissions.
+- **Catalog module.** Nine tables (HSN codes, categories, brands, attributes, attribute
+  values, products, variants, variant attribute values, images), services with the rules in
+  A13, and admin screens under `/catalog`: HSN codes and GST rates, category tree, brands
+  with logos, attributes with values, products with first variant, variants, images and
+  publish / unpublish / archive.
+- **Permissions.** `hsn_codes.*`, `categories.*`, `brands.*`, `attributes.*`,
+  `products.*` plus `products.publish`; product-manager gets all except editing HSN codes.
+- **Sidebar.** Regrouped into Catalog, CRM and System sections, each shown only when the
+  user can see one of its links.
+- **Money display.** `App\Modules\Shared\Support\Money` formats ₹ with Indian digit
+  grouping without needing intl (phones may not have it).
+- **Bug found by the smoke test: settings cache (A14).** `cache.serializable_classes` is
+  `false`, so the cached settings `Collection` came back as `__PHP_Incomplete_Class` on
+  every request after the first with the database cache store. Now cached as an array under
+  a new key. Tests missed it because the array test store does not serialize; a regression
+  test now forces serialization.
+- **Bug found by the smoke test: dashboard data exposure.** Commerce roles (Phase 1) could
+  see CRM counts, project names and customer names on the dashboard and through the staff
+  API. `DashboardService` now returns null CRM numbers for users without CRM permissions.
+- **Tests.** Main suite 72 → 132. MySQL suite 3 → 6 (catalog tables, exact decimals,
+  category foreign key).
+- **Local dev database.** Applied the five new migrations to `dummy`; CRM data unchanged.
+  Smoke-tested on `dummy.test` with a temporary product-manager account (category, product,
+  publish, HSN read-only, sidebar, dashboard), then removed the test data and account.
+  `npm run build` was needed for the new Tailwind classes.
+- **New known issues.** K21 (SKUs and slugs of deleted rows cannot be reused), K22
+  (deactivating does not unpublish; checkout must check), K23 (full-size images, needs
+  `storage:link`).
+- **Not done (by plan).** Public catalog API (Phase 4); no staff catalog API.
+
 ## 2026-12-07 — Phase 1: foundation (branch `feature/ecommerce-phase-1`)
 
 Commits: `d7e3184` (1.1–1.2), `b7c3ce3` (1.3–1.5), `6995c3f` (1.6), `8b197ff` (1.7),

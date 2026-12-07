@@ -46,11 +46,12 @@ class StaffRolesTest extends TestCase
         $this->assertSame($all, Role::findByName('admin')->permissions()->count());
     }
 
-    public function test_commerce_roles_start_with_dashboard_access_only(): void
+    public function test_commerce_roles_without_a_built_phase_have_dashboard_access_only(): void
     {
         $this->seedRoles();
 
-        foreach (['product-manager', 'inventory-manager', 'order-manager', 'support', 'marketing'] as $name) {
+        // product-manager gained the catalog permissions in Phase 2 (CatalogPermissionsTest).
+        foreach (['inventory-manager', 'order-manager', 'support', 'marketing'] as $name) {
             $this->assertSame(['dashboard.view'], Role::findByName($name)->permissions->pluck('name')->all());
         }
     }

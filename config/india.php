@@ -58,4 +58,8 @@ return [
     // the letter Z, and a check character.
     'gstin_pattern' => '/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/',
 
+    // HSN codes (goods) have 2, 4, 6 or 8 digits; SAC codes (services) have 6 digits
+    // starting with 99, which the same pattern accepts.
+    'hsn_pattern' => '/^([0-9]{2}|[0-9]{4}|[0-9]{6}|[0-9]{8})$/',
+
 ];

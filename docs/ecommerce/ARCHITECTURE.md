@@ -42,18 +42,20 @@ files must not add `api/v1` themselves.
 | --- | --- |
 | Account | `ShopperAccount` model, shopper registration and token login API (Phase 1) |
 | Auth | Staff web login, password reset, email verification, staff API token login, failed-login activity log |
+| Catalog | HSN codes and GST rates, category tree, brands, attributes and values, products, variants, images, publish workflow; admin screens under `/catalog` (Phase 2, rules in A13) |
 | User | Staff user management, staff profile, push token storage |
 | RolePermission | Roles and permissions (Spatie), `StaffRole` enum, protected `super-admin` and `admin` roles |
-| Settings | Typed key/value settings with caching (`SettingsService`) |
+| Settings | Typed key/value settings, cached as a plain array (`SettingsService`, A14) |
 | Notification | Database + mail notifications, header bell, API |
-| Dashboard | CRM statistics, recent activity, upcoming deadlines |
+| Dashboard | CRM statistics, recent activity, upcoming deadlines; CRM numbers only for users with CRM permissions, a catalog card for catalog users |
 | Customer | CRM leads/accounts (not shoppers). To be retired (D1) |
 | Project | CRM projects linked to CRM customers. To be retired (D1) |
 | Mobile | Staff mobile app screens (Blade in WebView) and `ApiClient`. To be replaced (D4) |
-| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository`, `TokenAudience` enum, `EnsureTokenAudience` middleware (alias `audience`) |
+| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository`, `TokenAudience` enum, `EnsureTokenAudience` middleware (alias `audience`), `Support\Money` (₹ with Indian digit grouping, percentages) |
 
 Other application code: `app/Livewire/` (CustomersTable, ProjectsTable, UsersTable,
-NotificationBell, Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
+NotificationBell, Catalog/ProductsTable, Catalog/BrandsTable, Catalog/HsnCodesTable,
+Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 `app/NativeComponents/Home.php` (parked native screen).
 
 ### Request flow
@@ -97,10 +99,15 @@ NotificationBell, Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.p
 
 - Tailwind CSS 4 via Vite. No JavaScript framework beyond what Livewire ships.
 - Admin layout `resources/views/components/app-layout.blade.php`: sidebar with
-  permission-gated links, light/dark theme toggled by a `dark` class saved in
-  `localStorage`.
+  permission-gated links grouped in `x-nav-group` sections (Catalog, CRM, System; a section
+  shows only when the user can see one of its links), light/dark theme toggled by a `dark`
+  class saved in `localStorage`.
 - Blade components: button, input, select, textarea, checkbox, label, badge, card,
-  toast, empty-state, nav-link, input-error.
+  toast, empty-state, nav-link, nav-group, input-error.
+- Catalog screens are plain forms posted to Web controllers, with Livewire for the list
+  tables. Admin checkbox fields send a hidden `0` first, so an unticked box is `false`.
+  Business-rule refusals (`CatalogRuleViolation`) come back as an error toast.
+- New Tailwind classes in Blade files need `npm run build` before they appear.
 - Livewire tables keep search and filters in the URL (`#[Url]`) and paginate server-side.
 
 ### Mobile (NativePHP 4.6.1)
@@ -143,7 +150,7 @@ Follow the existing `app/Modules/<Module>` layout:
 | Module | Responsibility |
 | --- | --- |
 | Account | `ShopperAccount` model, `customer` guard, registration, login, profile, addresses |
-| Catalog | HSN codes, categories, brands, attributes, products, variants, images, publishing |
+| Catalog | Built in Phase 2 (see section 1). Phase 4 adds the public catalog API on the same services |
 | Inventory | Warehouses, stock levels, adjustments, movements, low-stock alerts |
 | Cart | Guest and shopper carts, merge on login, wishlist |
 | Checkout | Pricing, GST tax service, shipping charges, coupons, quote, order placement |
@@ -161,14 +168,15 @@ Follow the existing `app/Modules/<Module>` layout:
 | Admin and staff | `User`, `users` | `web` (session) | Sanctum, ability `staff`, expiry | Spatie roles and permissions, policies |
 | Shoppers | `ShopperAccount`, `shopper_accounts` | `customer` (session) | Sanctum, ability `shopper`, expiry | Ownership policies, no roles |
 
-- Staff API: `/api/v1/admin/*`, middleware `auth:sanctum` plus `abilities:staff`.
-- Customer API: `/api/v1/*`, middleware `auth:sanctum` plus `abilities:shopper` where
+- Staff API: `/api/v1/admin/*`, middleware `auth:sanctum` plus `audience:staff` (A9).
+- Customer API: `/api/v1/*`, middleware `auth:sanctum` plus `audience:shopper` where
   login is needed.
 - Separate password brokers and reset tables. A session on one guard grants nothing on
   the other.
 - Staff roles exist since Phase 1 (super-admin as an all-permissions role, A10). Each
   later phase adds its module's permissions in `resource.action` form and grants them to
-  the matching commerce role.
+  the matching commerce role, additively (D7): a seeder constant pair plus one migration
+  that calls `RolePermissionSeeder::grant()`. Phase 2 did this for the catalog.
 
 ### Payments (D3)
 

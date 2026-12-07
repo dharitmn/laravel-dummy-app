@@ -1,11 +1,28 @@
 <x-app-layout title="Dashboard">
+    {{-- CRM widgets are shown only to users who may see customers or projects; their numbers are null otherwise. --}}
+    @can('products.view')
+        <x-card class="mb-6" title="Catalog">
+            <p class="text-sm text-gray-600 dark:text-gray-400">Manage products, categories, brands, attributes and HSN codes from the Catalog menu.</p>
+            <div class="mt-4 flex flex-wrap gap-3">
+                <a href="{{ route('catalog.products.index') }}"><x-button type="button" variant="secondary">Products</x-button></a>
+                @can('create', \App\Modules\Catalog\Models\Product::class)
+                    <a href="{{ route('catalog.products.create') }}"><x-button type="button">New product</x-button></a>
+                @endcan
+            </div>
+        </x-card>
+    @endcan
+
+    @if ($stats['customers_total'] !== null || $stats['projects_total'] !== null)
     {{-- Stat cards --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        @if ($stats['customers_total'] !== null)
         <x-card>
             <p class="text-sm text-gray-500 dark:text-gray-400">Customers</p>
             <p class="mt-1 text-3xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['customers_total'] }}</p>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $stats['customers_active'] }} active · {{ $stats['customers_leads'] }} leads</p>
         </x-card>
+        @endif
+        @if ($stats['projects_total'] !== null)
         <x-card>
             <p class="text-sm text-gray-500 dark:text-gray-400">Projects</p>
             <p class="mt-1 text-3xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['projects_total'] }}</p>
@@ -23,9 +40,12 @@
             <p class="mt-1 text-3xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['my_open_projects'] }}</p>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">assigned to you</p>
         </x-card>
+        @endif
     </div>
+    @endif
 
     <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        @if ($stats['projects_total'] !== null)
         {{-- Projects by status --}}
         <x-card title="Projects by status" class="lg:col-span-1">
             <ul class="space-y-3">
@@ -59,8 +79,10 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400">No upcoming deadlines.</p>
             @endforelse
         </x-card>
+        @endif
 
         {{-- Recent activity --}}
+        @can('activity.view')
         <x-card title="Recent activity" class="lg:col-span-1">
             @forelse ($activity as $entry)
                 <div class="py-2 {{ ! $loop->last ? 'border-b border-gray-100 dark:border-gray-700' : '' }}">
@@ -77,5 +99,6 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400">No recent activity.</p>
             @endforelse
         </x-card>
+        @endcan
     </div>
 </x-app-layout>

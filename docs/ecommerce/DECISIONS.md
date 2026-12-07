@@ -198,6 +198,22 @@ courier APIs. Do not hardcode tax rates or shipping charges.
 - GST tax invoices with sequential numbering are planned for Phase 5. Confirm the
   numbering format with the owner's accountant before building it.
 
+### D7. Later phases only add role permissions — Approved 2026-12-07
+
+**Owner direction:** when later phases give new permissions to the built-in roles, only add
+them; do not reset roles to the seeder list (answer to K19).
+
+**Implementation approach:**
+- `RolePermissionSeeder::grant()` only calls `givePermissionTo()`; nothing is ever revoked.
+  Permissions an admin added to or removed from a role in the roles screen are kept.
+- Each phase adds a pair of constants to the seeder (`<PHASE>_PERMISSIONS` and
+  `<PHASE>_ROLE_PERMISSIONS`), includes the pair in `run()` for fresh installs, and adds one
+  migration that calls `grant()` with only that pair. Super-admin and admin get every new
+  permission. Phase 2 example: migration `2026_12_07_200005_grant_catalog_permissions`.
+- Consequence: a permission an admin removed from a seeded role comes back only if a later
+  phase grants that same permission again, which phases do not do.
+
+
 ## Implementation decisions made during the phases
 
 ### A9. One audience middleware instead of plain Sanctum abilities — Approved 2026-12-07 (Phase 1)
@@ -234,3 +250,40 @@ super-admin is granted with `php artisan staff:grant-super-admin {email}`.
 - `payments.cod_max_order_value` empty means no limit.
 - Seller state is stored once as `store.state_code`; the state name comes from
   `config/india.php`.
+
+### A13. Catalog rules — Approved 2026-12-07 (Phase 2)
+
+- **HSN codes:** editing HSN codes and GST rates needs `hsn_codes.*`, held by super-admin
+  and admin only. Product managers can view them and assign them to products, because a GST
+  rate is a tax decision. A code has 2, 4, 6 or 8 digits (`config('india.hsn_pattern')`);
+  the rate is any value from 0 to 100 with two decimals, so no slab is written in code (D6).
+  New products must use an active code; a product keeps its code if the code is
+  deactivated later. A code used by any product, including deleted ones, cannot be deleted.
+- **Products:** created as a draft together with their first variant. Status changes only
+  through publish, unpublish and archive (`products.publish`). Publishing needs an active
+  variant with a price above zero, an active category and an active HSN code. The first
+  publication date is kept when a product is republished. Products are soft deleted.
+- **Variants:** price is required and positive, MRP is optional and not lower than the
+  price, both `decimal(12,2)`. SKUs are stored upper case and unique across all variants,
+  including deleted ones. A variant has at most one value per attribute; all variants of a
+  product use the same attributes; no two variants share a combination. A product keeps at
+  least one variant, and a published product keeps at least one active variant. Variants are
+  soft deleted so later orders can still refer to them.
+- **Categories:** a tree through `parent_id`; a category cannot move under itself or a
+  descendant; a category with subcategories or products cannot be deleted (soft delete).
+- **Brands and attributes:** a brand used by any product cannot be deleted (deactivate it);
+  an attribute value used by any variant, including deleted ones, cannot be deleted.
+- **Images:** stored on `config('catalog.image_disk')` (default `public`) under
+  `catalog/products/{product uuid}` and `catalog/brands`; JPG, PNG or WebP up to
+  `config('catalog.image_max_kb')` (4 MB). The lowest position is the main image. An image
+  may belong to one variant of the same product.
+- **Rule errors:** services throw `CatalogRuleViolation`; web requests get an error toast,
+  JSON requests a 422 envelope. The same services will serve the Phase 4 API.
+
+### A14. Never cache objects — Approved 2026-12-07 (Phase 2)
+
+`config/cache.php` sets `serializable_classes` to `false`, so the database and file cache
+stores do not rebuild objects: a cached object comes back as `__PHP_Incomplete_Class`.
+Cache only arrays and scalars, and wrap them (`collect(...)`) after reading. The test suite
+uses the array store, which does not serialize, so a test that covers a cached value must
+set `cache.stores.array.serialize` to `true` (see `SettingsCacheTest`).
