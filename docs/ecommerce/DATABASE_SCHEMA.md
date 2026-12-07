@@ -1,8 +1,8 @@
 # Database schema
 
 Part 1 describes tables that **exist** (from `database/migrations`). Part 2 is the
-**proposed** e-commerce schema, shaped by the approved decisions in `DECISIONS.md`;
-none of it is built yet. Update this file in the same commit as any migration.
+**proposed** e-commerce schema for later phases, shaped by the approved decisions in
+`DECISIONS.md`. Update this file in the same commit as any migration.
 
 Rules for every migration:
 
@@ -110,6 +110,96 @@ databases by migration `2026_12_07_100003`):
 **shopper_password_reset_tokens** — `email` primary, `token`, `created_at`. Separate from
 the staff `password_reset_tokens` so staff and shopper resets never share rows.
 
+### Catalog tables (Phase 2, migrations `2026_12_07_200001`–`200004`)
+
+Rules for these tables are in `DECISIONS.md` A13. Models live in `app/Modules/Catalog/Models`.
+
+**hsn_codes** — HSN/SAC codes and GST rates (D6)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| code | string(8) | unique; 2, 4, 6 or 8 digits |
+| description | string | |
+| gst_rate | decimal(5,2) | total GST %, 0–100 |
+| is_active | boolean | default true, indexed |
+| timestamps | | |
+
+**categories** — category tree
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| parent_id | FK categories | nullable, restrict on delete; index (parent_id, position) |
+| name | string | |
+| slug | string | unique (including soft-deleted rows) |
+| description | text | nullable |
+| position | unsigned int | default 0 |
+| is_active | boolean | default true, indexed; hidden categories hide their products |
+| timestamps, deleted_at | | soft deletes |
+
+**brands**
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| name | string | |
+| slug | string | unique |
+| logo_path | string | nullable, path on the catalog image disk |
+| is_active | boolean | default true, indexed |
+| timestamps | | |
+
+**attributes** — `id`, `name`, `slug` unique, `position` (default 0), timestamps.
+
+**attribute_values** — `id`, `attribute_id` (FK, cascade on delete), `value`, `slug`,
+`position`, timestamps; unique (attribute_id, slug).
+
+**products**
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique |
+| category_id | FK categories | required, restrict on delete |
+| brand_id | FK brands | nullable, restrict on delete |
+| hsn_code_id | FK hsn_codes | required, restrict on delete |
+| name | string | |
+| slug | string | unique (including soft-deleted rows) |
+| description | text | nullable |
+| status | string(20) | `draft`, `published`, `archived` (`ProductStatus`); default `draft` |
+| is_featured | boolean | default false |
+| published_at | timestamp | nullable; first publication, kept on republish |
+| timestamps, deleted_at | | soft deletes; indexes (status, published_at), (category_id, status) |
+
+**product_variants** — every product has at least one
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique |
+| product_id | FK products | cascade on delete |
+| sku | string(64) | unique (including soft-deleted rows), stored upper case |
+| price | decimal(12,2) | selling price, > 0 |
+| mrp | decimal(12,2) | nullable, ≥ price |
+| weight_grams | unsigned int | nullable |
+| position | unsigned int | default 0; index (product_id, position) |
+| is_active | boolean | default true |
+| timestamps, deleted_at | | soft deletes |
+
+**variant_attribute_values** — `id`, `variant_id` (FK product_variants, cascade on delete),
+`attribute_value_id` (FK, restrict on delete); unique (variant_id, attribute_value_id). No
+timestamps.
+
+**product_images** — `id`, `product_id` (FK, cascade on delete), `variant_id` (FK
+product_variants, nullable, null on delete), `path`, `alt` nullable, `position`, timestamps;
+index (product_id, position). The lowest position is the main image.
+
+Relationships: Category belongsTo parent and hasMany children and products; Product
+belongsTo Category, Brand, HsnCode and hasMany ProductVariant (`variants`) and ProductImage
+(`images`); ProductVariant belongsToMany AttributeValue through `variant_attribute_values`.
+Activity logging (`LogsActivity`, log name `catalog`) on HsnCode, Category, Brand, Product
+and ProductVariant (price changes are logged).
+
 ### Framework and package tables
 
 `password_reset_tokens` (staff), `sessions`, `cache`, `cache_locks`, `jobs`,
@@ -135,11 +225,14 @@ the staff `password_reset_tokens` so staff and shopper resets never share rows.
   `roles`, `customers`, `projects`, `settings`, `activity` and the staff roles
   (`App\Modules\RolePermission\Enums\StaffRole`): super-admin and admin (all permissions),
   manager, staff, and the commerce roles product-manager, inventory-manager,
-  order-manager, support, marketing (dashboard only until their phases). Migration
-  `2026_12_07_100002` applies it to existing databases. Re-running the seeder resets the
-  seeded roles to their defined permissions.
+  order-manager, support, marketing. Since Phase 2 it also defines the catalog
+  permissions (`hsn_codes`, `categories`, `brands`, `attributes`, `products` with
+  `products.publish`), granted to super-admin, admin and product-manager (HSN codes
+  view-only). Grants are additive (D7): `grant()` never revokes. Migration
+  `2026_12_07_100002` applied the Phase 1 roles; `2026_12_07_200005` grants only the
+  catalog permissions.
 
-## Part 2 — Proposed e-commerce schema (not built)
+## Part 2 — Proposed e-commerce schema (not built yet)
 
 The phase that creates each group is shown in brackets. Column lists show the important
 columns and constraints; every table also has `id` and timestamps.
@@ -150,19 +243,9 @@ columns and constraints; every table also has `id` and timestamps.
 | --- | --- |
 | shopper_addresses | shopper_account_id FK, label, recipient_name, phone, line1, line2, landmark, city, state_code (GST state code from `config('india.gst_states')`), postal_code, country default `IN`, gstin nullable, is_default_shipping, is_default_billing, soft deletes |
 
-### Catalog [Phase 2]
+### Catalog — built in Phase 2
 
-| Table | Key columns and constraints |
-| --- | --- |
-| hsn_codes | code unique (HSN or SAC), description, gst_rate decimal(5,2), is_active (D6) |
-| categories | parent_id self FK nullable, name, slug unique, position, is_active, soft deletes |
-| brands | name, slug unique, logo_path, is_active |
-| products | uuid unique, category_id, brand_id nullable, hsn_code_id FK, name, slug unique, description, status (draft, published, archived), is_featured, published_at, soft deletes |
-| product_images | product_id, variant_id nullable, path, alt, position |
-| attributes | name, slug unique (for example size, colour) |
-| attribute_values | attribute_id, value, slug; unique (attribute_id, slug) |
-| product_variants | uuid unique, product_id, sku unique, price decimal(12,2), mrp decimal(12,2) nullable, weight_grams, is_active, soft deletes. Every product has at least one variant |
-| variant_attribute_values | variant_id, attribute_value_id; unique pair |
+See Part 1, "Catalog tables".
 
 ### Inventory [Phase 3] (D6)
 

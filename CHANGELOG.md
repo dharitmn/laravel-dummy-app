@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Staff roles super-admin, product-manager, inventory-manager, order-manager, support, marketing; `php artisan staff:grant-super-admin`.
 - Store settings for India: INR, seller GSTIN and GST state, GST and cash-on-delivery options.
 - MySQL test suite (`composer test-mysql`).
+- Catalog administration under `/catalog`: HSN codes with GST rates, categories, brands, attributes, products with variants, images and a publish workflow.
+- Catalog permissions, given to the product-manager role.
 
 ### Changed
 - Upgraded to NativePHP Mobile 4.6.1 with PHP `^8.4`; the app boots in WebView mode at `/mobile/dashboard`.
@@ -22,10 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mobile login shows the underlying error when `APP_DEBUG` is on.
 - API tokens now carry an audience (staff or shopper) and expire (staff 30 days, shopper 60 days).
 - Default currency is INR.
+- The admin sidebar is grouped into Catalog, CRM and System sections.
+- Role permissions are only ever added by updates; changes made in the roles screen are kept.
 
 ### Fixed
 - Mobile app called `127.0.0.1` for the API because the shell overrides `APP_URL`; `MOBILE_API_BASE_URL` is used again.
 - Telescope crashed the mobile app (`gethostname()` missing on Android PHP).
+- Settings failed to load from the database cache after the first request.
+- The dashboard showed CRM figures and project names to staff without CRM access.
 
 ## [1.1.0] - 2026-08-11
 

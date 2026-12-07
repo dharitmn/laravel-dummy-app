@@ -4,14 +4,15 @@ Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blo
 Only tick an item when the code exists, tests pass and the docs describe it.
 Decision references (D1–D6, A1–A12) point to `DECISIONS.md`.
 
-Last updated: 2026-12-07 (Phase 1 complete and merged into `master`; Phase 2 not started).
+Last updated: 2026-12-07 (Phase 2 complete on branch `feature/ecommerce-phase-2`, awaiting
+owner review and merge).
 
 ## Test suites
 
 | Suite | Command | Status 2026-12-07 |
 | --- | --- | --- |
-| Main (SQLite in memory) | `php artisan test` | 72 passed |
-| MySQL (database `dummy_testing`) | `composer test-mysql` | 3 passed |
+| Main (SQLite in memory) | `php artisan test` | 132 passed |
+| MySQL (database `dummy_testing`) | `composer test-mysql` | 6 passed |
 
 ## Existing functionality (pre-transformation, working)
 
@@ -66,18 +67,41 @@ Branch: `feature/ecommerce-phase-1`.
       prefixes, shopper API guards)
 - [x] Owner review and merge into `master` via pull request #1 (merge commit `d187a49`)
 
-## Phase 2 — Catalog
+## Phase 2 — Catalog  `[x] complete 2026-12-07, awaiting owner review`
 
-- [ ] Migrations: hsn_codes, categories, brands, products, product_images, attributes,
-      attribute_values, product_variants, variant_attribute_values
-- [ ] Catalog services (create, update, publish, variants, images)
-- [ ] Admin screens: HSN codes and GST rates, categories, brands, attributes, products with
-      variants and images
-- [ ] Regrouped admin sidebar (Dashboard, Catalog, Sales, Inventory, Payments and
-      Fulfilment, Marketing, System); CRM links stay until D1 web retirement
-- [ ] Catalog permissions, granted to product-manager; policies
-- [ ] Decide how later phases update role permissions (K19)
-- [ ] Tests: product CRUD, category tree, variant management, HSN assignment
+Branch: `feature/ecommerce-phase-2`.
+
+- [x] 2.0 Owner decision on role updates: later phases only add permissions (D7, resolves
+      K19); `RolePermissionSeeder::grant()` is additive and each phase migration grants only
+      its own permissions — `821cc18`
+- [x] 2.1 Migrations: `hsn_codes`, `categories`, `brands`, `attributes`, `attribute_values`,
+      `products`, `product_variants`, `variant_attribute_values`, `product_images`
+      (MySQL and SQLite) — `821cc18`
+- [x] 2.2 Catalog services: HSN codes, category tree (no cycles, delete guards), brands with
+      logo, attributes and values, products with first variant, variants (rules in A13),
+      images, publish / unpublish / archive with publish checks — `821cc18`
+- [x] 2.3 Admin screens under `/catalog`: HSN codes and GST rates, categories (tree),
+      brands, attributes with values, products (list with search and filters, create with
+      first variant, workspace with details, publishing, variants and images) — `821cc18`
+- [x] 2.4 Catalog permissions (`hsn_codes`, `categories`, `brands`, `attributes`,
+      `products` incl. `products.publish`) granted to super-admin, admin and product-manager
+      (HSN codes view-only for product-manager, A13); policies — `821cc18`
+- [x] 2.5 Admin sidebar regrouped into Catalog, CRM and System; a section shows only when
+      the user can see one of its links. Sales, Inventory, Payments and Marketing sections
+      are added by the phases that build them. CRM links stay until D1 web retirement — `821cc18`
+- [x] 2.6 Tests: product CRUD, publish rules and permission, category tree, variant rules,
+      HSN assignment, images, brand logos, attributes, permissions and additive grants,
+      Indian money formatting; catalog tables in the MySQL suite — `821cc18`
+- [x] Fixed during the phase: settings cache broke on every request after the first with
+      the database cache store (A14) — `7ab20f3`; the dashboard showed CRM data to
+      commerce roles without CRM permissions — `0809830`
+- [x] Migrations applied to the local dev database `dummy`; CRM data unchanged (26
+      customers, 38 projects). Smoke-tested on `dummy.test` as a product manager (category,
+      product, publish, HSN read-only, dashboard), then the test data and account removed
+- [ ] Owner review and merge into `master`
+
+Not in Phase 2 (by plan): the public catalog API (`/api/v1/products`, `/categories`, Phase 4)
+and a staff catalog API (not planned yet; add it when the staff app or an integration needs it).
 
 ## Phase 3 — Inventory
 
@@ -93,7 +117,9 @@ Branch: `feature/ecommerce-phase-1`.
 - [ ] Shopper password reset endpoints with their own notification (K18)
 - [ ] Cart (guest and shopper, merge on login) and wishlist
 - [ ] GST `TaxService` (CGST+SGST or IGST), flat-rate shipping, coupon engine
-- [ ] Checkout quote and order placement with stock locking and idempotency key
+- [ ] Public catalog API (home, categories, products, search) on `Product::visible()`
+- [ ] Checkout quote and order placement with stock locking and idempotency key; sells only
+      visible products, active variants and active HSN codes (K22)
 - [ ] Payment gateway contract; `fake`, `razorpay` and `cod` drivers (Stripe later, D3)
 - [ ] Razorpay order creation, signature verification, webhooks with event ledger, refunds
 - [ ] Order lifecycle, cancellation, returns; shipments

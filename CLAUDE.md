@@ -90,6 +90,9 @@ Before ending a development session:
   ownership checks.
 - Permissions are named `resource.action` (for example `customers.view`) and seeded in
   `database/seeders/RolePermissionSeeder.php`. Check them in policies, not only in views.
+  Grants are additive (D7): a phase adds a constant pair to the seeder and one migration
+  that calls `RolePermissionSeeder::grant()` with only that pair.
+- Cache only arrays and scalars, never objects: `cache.serializable_classes` is `false` (A14).
 - Public identifiers are UUIDs (`HasUuid` trait). Money columns are `decimal`.
 - API responses use the `ApiResponses` trait envelope: `success`, `message`, `data`,
   `meta`, `errors`.

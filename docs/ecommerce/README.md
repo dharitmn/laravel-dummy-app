@@ -13,7 +13,7 @@ and the source code.
 5. Topic references as needed:
    - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) — goals, interfaces, technology stack.
    - [ARCHITECTURE.md](ARCHITECTURE.md) — current and target architecture, conventions.
-   - [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) — existing tables and the proposed schema.
+   - [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) — existing tables (including the catalog) and the proposed schema.
    - [API_DOCUMENTATION.md](API_DOCUMENTATION.md) — existing and planned `/api/v1` endpoints.
 6. [CHANGELOG.md](CHANGELOG.md) — development history by session.
 
@@ -34,4 +34,5 @@ Project-wide rules and the session start and end checklists are in
 | --- | --- | --- |
 | 0 | Housekeeping and continuity system | Done (2026-12-07), decisions D1–D6 approved |
 | 1 | Foundation | Done and merged to `master` (2026-12-07, PR #1) |
-| 2–8 | Catalog through production readiness | Not started |
+| 2 | Catalog | Done on `feature/ecommerce-phase-2` (2026-12-07), awaiting review and merge |
+| 3–8 | Inventory through production readiness | Not started |
