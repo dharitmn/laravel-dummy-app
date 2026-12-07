@@ -47,10 +47,10 @@ class CrmRetirementTest extends TestCase
         $customer = Customer::factory()->create();
         $this->actingAs($this->manager(), 'web');
 
-        $this->get('/customers')->assertOk();
-        $this->get("/customers/{$customer->id}")->assertOk();
-        $this->get('/projects')->assertOk();
-        $this->get('/dashboard')->assertSee(route('customers.index'))->assertSee('Overdue projects');
+        $this->get('/admin/customers')->assertOk();
+        $this->get("/admin/customers/{$customer->id}")->assertOk();
+        $this->get('/admin/projects')->assertOk();
+        $this->get('/admin/dashboard')->assertSee(route('customers.index'))->assertSee('Overdue projects');
     }
 
     public function test_turning_the_web_switch_off_hides_pages_links_and_widgets_but_keeps_data_and_api(): void
@@ -61,11 +61,11 @@ class CrmRetirementTest extends TestCase
         config(['crm.web_enabled' => false]);
 
         $this->actingAs($manager, 'web');
-        $this->get('/customers')->assertNotFound();
-        $this->get("/customers/{$customer->id}")->assertNotFound();
-        $this->post('/customers', ['name' => 'New'])->assertNotFound();
-        $this->get('/projects')->assertNotFound();
-        $this->get('/dashboard')->assertOk()
+        $this->get('/admin/customers')->assertNotFound();
+        $this->get("/admin/customers/{$customer->id}")->assertNotFound();
+        $this->post('/admin/customers', ['name' => 'New'])->assertNotFound();
+        $this->get('/admin/projects')->assertNotFound();
+        $this->get('/admin/dashboard')->assertOk()
             ->assertDontSee(route('customers.index'))
             ->assertDontSee(route('projects.index'))
             ->assertDontSee('Overdue projects');
@@ -83,7 +83,7 @@ class CrmRetirementTest extends TestCase
         // Rollback is the switch.
         config(['crm.web_enabled' => true]);
         $this->app['auth']->forgetGuards();
-        $this->actingAs($manager, 'web')->get('/customers')->assertOk();
+        $this->actingAs($manager, 'web')->get('/admin/customers')->assertOk();
     }
 
     public function test_the_api_switch_retires_the_crm_api(): void

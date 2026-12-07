@@ -110,11 +110,11 @@ class StaffRolesTest extends TestCase
 
     public function test_the_user_form_offers_super_admin_only_to_super_admins(): void
     {
-        $this->actingAs($this->admin())->get('/users/create')
+        $this->actingAs($this->admin())->get('/admin/users/create')
             ->assertOk()
             ->assertViewHas('roles', fn ($roles) => ! $roles->contains('super-admin'));
 
-        $this->actingAs($this->superAdmin())->get('/users/create')
+        $this->actingAs($this->superAdmin())->get('/admin/users/create')
             ->assertOk()
             ->assertViewHas('roles', fn ($roles) => $roles->contains('super-admin'));
     }

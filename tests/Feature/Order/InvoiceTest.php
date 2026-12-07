@@ -144,14 +144,14 @@ class InvoiceTest extends TestCase
         $this->flushHeaders();
         $support = $this->withRole('support');
 
-        $this->actingAs($support, 'web')->get("/orders/{$order->uuid}/invoice")->assertNotFound();
+        $this->actingAs($support, 'web')->get("/admin/orders/{$order->uuid}/invoice")->assertNotFound();
 
         $this->ship($order);
         $number = $order->fresh()->invoice->number;
         $this->app['auth']->forgetGuards();
 
-        $this->actingAs($support, 'web')->get("/orders/{$order->uuid}")->assertSee("Invoice {$number}");
-        $this->get("/orders/{$order->uuid}/invoice")
+        $this->actingAs($support, 'web')->get("/admin/orders/{$order->uuid}")->assertSee("Invoice {$number}");
+        $this->get("/admin/orders/{$order->uuid}/invoice")
             ->assertOk()
             ->assertSee('Tax invoice')
             ->assertSee($number)
@@ -160,7 +160,7 @@ class InvoiceTest extends TestCase
             ->assertSee('Gujarat (24)')
             ->assertSee('CGST');
 
-        $this->actingAs($this->withRole('marketing'), 'web')->get("/orders/{$order->uuid}/invoice")->assertForbidden();
+        $this->actingAs($this->withRole('marketing'), 'web')->get("/admin/orders/{$order->uuid}/invoice")->assertForbidden();
     }
 
     public function test_shoppers_get_their_own_invoice_and_a_signed_download_link(): void
@@ -240,8 +240,8 @@ class InvoiceTest extends TestCase
         $this->flushHeaders();
         $this->actingAs($this->admin(), 'web');
 
-        $this->put('/settings', ['settings' => ['invoice.prefix' => 'TOOLONG']])->assertSessionHasErrors('settings.invoice.prefix');
-        $this->put('/settings', ['settings' => ['invoice.prefix' => 'ab1']])->assertSessionHasNoErrors();
+        $this->put('/admin/settings', ['settings' => ['invoice.prefix' => 'TOOLONG']])->assertSessionHasErrors('settings.invoice.prefix');
+        $this->put('/admin/settings', ['settings' => ['invoice.prefix' => 'ab1']])->assertSessionHasNoErrors();
         $this->assertSame('AB1', app(SettingsService::class)->get('invoice.prefix'));
     }
 }

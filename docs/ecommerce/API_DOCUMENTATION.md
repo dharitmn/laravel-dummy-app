@@ -153,7 +153,7 @@ return the same `InvoiceResource`:
   with the `tax.shipping_sac_code` setting as `hsn_sac`;
 - `totals`: `taxable_value`, `cgst`, `sgst`, `igst`, `tax`, `grand_total`;
 - `download_url`: a temporary signed link (30 minutes) to the printable HTML invoice at
-  `/invoices/{uuid}` that needs no sign-in (route `invoices.signed`, limiter `30,1`).
+  `/invoices/{uuid}` that needs no sign-in (route `shop.invoices.signed`, limiter `30,1`).
 
 Invoice numbers are never reused and never change. Cancelling or returning after shipping
 leaves the invoice as it is (decision D9; refunds are recorded separately).

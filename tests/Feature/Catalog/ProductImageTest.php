@@ -27,9 +27,9 @@ class ProductImageTest extends TestCase
     {
         $product = Product::factory()->withVariant()->create();
 
-        $this->post("/catalog/products/{$product->id}/images", ['image' => UploadedFile::fake()->image('front.jpg'), 'alt' => 'Front'])
+        $this->post("/admin/products/{$product->id}/images", ['image' => UploadedFile::fake()->image('front.jpg'), 'alt' => 'Front'])
             ->assertSessionHas('success');
-        $this->post("/catalog/products/{$product->id}/images", ['image' => UploadedFile::fake()->image('back.jpg')]);
+        $this->post("/admin/products/{$product->id}/images", ['image' => UploadedFile::fake()->image('back.jpg')]);
 
         $images = $product->images()->get();
         $this->assertSame([1, 2], $images->pluck('position')->all());
@@ -42,9 +42,9 @@ class ProductImageTest extends TestCase
     {
         $product = Product::factory()->withVariant()->create();
 
-        $this->post("/catalog/products/{$product->id}/images", ['image' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf')])
+        $this->post("/admin/products/{$product->id}/images", ['image' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf')])
             ->assertSessionHasErrors('image');
-        $this->post("/catalog/products/{$product->id}/images", ['image' => UploadedFile::fake()->image('big.jpg')->size(config('catalog.image_max_kb') + 1)])
+        $this->post("/admin/products/{$product->id}/images", ['image' => UploadedFile::fake()->image('big.jpg')->size(config('catalog.image_max_kb') + 1)])
             ->assertSessionHasErrors('image');
 
         $this->assertSame(0, $product->images()->count());
@@ -55,12 +55,12 @@ class ProductImageTest extends TestCase
         $product = Product::factory()->withVariant()->create();
         $foreignVariant = Product::factory()->withVariant()->create()->variants()->sole();
 
-        $this->post("/catalog/products/{$product->id}/images", [
+        $this->post("/admin/products/{$product->id}/images", [
             'image' => UploadedFile::fake()->image('a.jpg'), 'variant_id' => $foreignVariant->id,
         ])->assertSessionHasErrors('variant_id');
 
         $own = $product->variants()->sole();
-        $this->post("/catalog/products/{$product->id}/images", [
+        $this->post("/admin/products/{$product->id}/images", [
             'image' => UploadedFile::fake()->image('a.jpg'), 'variant_id' => $own->id,
         ])->assertSessionHasNoErrors();
 
@@ -70,15 +70,15 @@ class ProductImageTest extends TestCase
     public function test_an_image_is_updated_and_deleted_with_its_file(): void
     {
         $product = Product::factory()->withVariant()->create();
-        $this->post("/catalog/products/{$product->id}/images", ['image' => UploadedFile::fake()->image('a.jpg')]);
+        $this->post("/admin/products/{$product->id}/images", ['image' => UploadedFile::fake()->image('a.jpg')]);
         $image = $product->images()->sole();
 
-        $this->put("/catalog/products/{$product->id}/images/{$image->id}", ['alt' => 'Side view', 'position' => 5, 'variant_id' => ''])
+        $this->put("/admin/products/{$product->id}/images/{$image->id}", ['alt' => 'Side view', 'position' => 5, 'variant_id' => ''])
             ->assertSessionHasNoErrors();
         $this->assertSame('Side view', $image->fresh()->alt);
         $this->assertSame(5, $image->fresh()->position);
 
-        $this->delete("/catalog/products/{$product->id}/images/{$image->id}")->assertSessionHas('success');
+        $this->delete("/admin/products/{$product->id}/images/{$image->id}")->assertSessionHas('success');
         $this->assertModelMissing($image);
         Storage::disk(config('catalog.image_disk'))->assertMissing($image->path);
     }
@@ -87,10 +87,10 @@ class ProductImageTest extends TestCase
     {
         $product = Product::factory()->withVariant()->create();
         $other = Product::factory()->withVariant()->create();
-        $this->post("/catalog/products/{$other->id}/images", ['image' => UploadedFile::fake()->image('a.jpg')]);
+        $this->post("/admin/products/{$other->id}/images", ['image' => UploadedFile::fake()->image('a.jpg')]);
         $foreignImage = $other->images()->sole();
 
-        $this->delete("/catalog/products/{$product->id}/images/{$foreignImage->id}")->assertNotFound();
+        $this->delete("/admin/products/{$product->id}/images/{$foreignImage->id}")->assertNotFound();
         $this->assertModelExists($foreignImage);
     }
 }

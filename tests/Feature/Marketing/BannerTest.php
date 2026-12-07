@@ -31,30 +31,30 @@ class BannerTest extends TestCase
 
     public function test_only_banner_staff_see_the_screens(): void
     {
-        $this->asStaff($this->withRole('support'))->get('/banners')->assertForbidden();
-        $this->post('/banners', ['title' => 'X'])->assertForbidden();
+        $this->asStaff($this->withRole('support'))->get('/admin/banners')->assertForbidden();
+        $this->post('/admin/banners', ['title' => 'X'])->assertForbidden();
 
-        $this->asStaff($this->withRole('marketing'))->get('/banners')->assertOk()->assertSee('No banners yet');
-        $this->get('/dashboard')->assertSee(route('banners.index'));
+        $this->asStaff($this->withRole('marketing'))->get('/admin/banners')->assertOk()->assertSee('No banners yet');
+        $this->get('/admin/dashboard')->assertSee(route('banners.index'));
     }
 
     public function test_marketing_creates_replaces_and_deletes_a_banner(): void
     {
-        $this->asStaff($this->withRole('marketing'))->post('/banners', [
+        $this->asStaff($this->withRole('marketing'))->post('/admin/banners', [
             'title' => 'Diwali sale',
             'subtitle' => 'Up to 40% off',
             'image' => UploadedFile::fake()->image('diwali.jpg', 1200, 400),
             'link_url' => '/products/blue-shirt',
             'position' => '2',
             'is_active' => '1',
-        ])->assertRedirect('/banners')->assertSessionHas('success', 'Banner Diwali sale created.');
+        ])->assertRedirect('/admin/banners')->assertSessionHas('success', 'Banner Diwali sale created.');
 
         $banner = Banner::query()->sole();
         Storage::disk(config('catalog.image_disk'))->assertExists($banner->image_path);
-        $this->get('/banners')->assertSee('Diwali sale')->assertSee('Showing');
+        $this->get('/admin/banners')->assertSee('Diwali sale')->assertSee('Showing');
 
         $old = $banner->image_path;
-        $this->put("/banners/{$banner->id}", [
+        $this->put("/admin/banners/{$banner->id}", [
             'title' => 'Diwali sale',
             'image' => UploadedFile::fake()->image('new.png', 1200, 400),
             'is_active' => '0',
@@ -63,7 +63,7 @@ class BannerTest extends TestCase
         Storage::disk(config('catalog.image_disk'))->assertMissing($old)->assertExists($banner->image_path);
         $this->assertFalse($banner->is_active);
 
-        $this->delete("/banners/{$banner->id}")->assertSessionHas('success', 'Banner Diwali sale deleted.');
+        $this->delete("/admin/banners/{$banner->id}")->assertSessionHas('success', 'Banner Diwali sale deleted.');
         $this->assertModelMissing($banner);
         Storage::disk(config('catalog.image_disk'))->assertMissing($banner->image_path);
     }
@@ -72,12 +72,12 @@ class BannerTest extends TestCase
     {
         $this->asStaff($this->withRole('marketing'));
 
-        $this->post('/banners', ['title' => 'No image'])->assertSessionHasErrors('image');
-        $this->post('/banners', ['title' => 'Bad link', 'image' => UploadedFile::fake()->image('a.jpg'), 'link_url' => 'javascript:alert(1)'])
+        $this->post('/admin/banners', ['title' => 'No image'])->assertSessionHasErrors('image');
+        $this->post('/admin/banners', ['title' => 'Bad link', 'image' => UploadedFile::fake()->image('a.jpg'), 'link_url' => 'javascript:alert(1)'])
             ->assertSessionHasErrors('link_url');
-        $this->post('/banners', ['title' => 'Plain http', 'image' => UploadedFile::fake()->image('a.jpg'), 'link_url' => 'http://example.com'])
+        $this->post('/admin/banners', ['title' => 'Plain http', 'image' => UploadedFile::fake()->image('a.jpg'), 'link_url' => 'http://example.com'])
             ->assertSessionHasErrors('link_url');
-        $this->post('/banners', ['title' => 'Not an image', 'image' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf')])
+        $this->post('/admin/banners', ['title' => 'Not an image', 'image' => UploadedFile::fake()->create('a.pdf', 10, 'application/pdf')])
             ->assertSessionHasErrors('image');
 
         $this->assertSame(0, Banner::query()->count());

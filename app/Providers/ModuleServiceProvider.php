@@ -119,15 +119,44 @@ class ModuleServiceProvider extends ServiceProvider
         foreach ($this->modules as $module) {
             $routes = app_path("Modules/{$module}/routes");
 
-            foreach (['web', 'mobile'] as $type) {
-                if (file_exists("{$routes}/{$type}.php")) {
-                    $this->loadRoutesFrom("{$routes}/{$type}.php");
-                }
+            $this->loadAdminWebRoutes("{$routes}/web.php");
+            $this->loadStorefrontRoutes("{$routes}/storefront.php");
+
+            if (file_exists("{$routes}/mobile.php")) {
+                $this->loadRoutesFrom("{$routes}/mobile.php");
             }
 
             $this->loadStaffApiRoutes("{$routes}/api.php");
             $this->loadCustomerApiRoutes("{$routes}/customer-api.php");
         }
+    }
+
+    /**
+     * A module's routes/web.php holds admin (staff) pages, served under /admin
+     * (decision D10). Only the URL gets the prefix: route names are unchanged.
+     * Every group in these files uses "auth:web" (or "guest:web" for sign-in).
+     */
+    protected function loadAdminWebRoutes(string $path): void
+    {
+        if (! file_exists($path) || $this->app->routesAreCached()) {
+            return;
+        }
+
+        Route::prefix('admin')->group($path);
+    }
+
+    /**
+     * A module's routes/storefront.php holds customer website pages, served at
+     * the site root with route names "shop.*" (decision D10). Account pages use
+     * "auth:customer"; staff sessions never satisfy it.
+     */
+    protected function loadStorefrontRoutes(string $path): void
+    {
+        if (! file_exists($path) || $this->app->routesAreCached()) {
+            return;
+        }
+
+        Route::middleware('web')->name('shop.')->group($path);
     }
 
     /**

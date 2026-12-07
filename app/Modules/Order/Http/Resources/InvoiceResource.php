@@ -33,7 +33,7 @@ class InvoiceResource extends JsonResource
             ...$document,
             'issued_at' => $document['issued_at']?->toIso8601String(),
             'order_date' => $document['order_date']?->toIso8601String(),
-            'download_url' => URL::temporarySignedRoute('invoices.signed', now()->addMinutes(self::LINK_MINUTES), ['invoice' => $this->uuid]),
+            'download_url' => URL::temporarySignedRoute('shop.invoices.signed', now()->addMinutes(self::LINK_MINUTES), ['invoice' => $this->uuid]),
         ];
     }
 }

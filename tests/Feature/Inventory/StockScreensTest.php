@@ -46,7 +46,7 @@ class StockScreensTest extends TestCase
         $this->variant('CAP-01', 'Baseball cap', 3);
         $this->variant('TEE-01', 'Plain tee');
 
-        $this->get('/inventory')
+        $this->get('/admin/inventory')
             ->assertOk()
             ->assertSeeInOrder(['Baseball cap', 'Coffee mug', 'Plain tee'])
             ->assertSee('In stock')->assertSee('Low stock')->assertSee('Out of stock');
@@ -58,10 +58,10 @@ class StockScreensTest extends TestCase
         $this->variant('CAP-01', 'Baseball cap', 3);
         $this->variant('TEE-01', 'Plain tee');
 
-        $this->get('/inventory?status=low')->assertSee('Baseball cap')->assertDontSee('Coffee mug')->assertDontSee('Plain tee');
-        $this->get('/inventory?status=out')->assertSee('Plain tee')->assertDontSee('Baseball cap');
-        $this->get('/inventory?status=in_stock')->assertSee('Coffee mug')->assertDontSee('Plain tee');
-        $this->get('/inventory?q=CAP-0')->assertSee('Baseball cap')->assertDontSee('Coffee mug');
+        $this->get('/admin/inventory?status=low')->assertSee('Baseball cap')->assertDontSee('Coffee mug')->assertDontSee('Plain tee');
+        $this->get('/admin/inventory?status=out')->assertSee('Plain tee')->assertDontSee('Baseball cap');
+        $this->get('/admin/inventory?status=in_stock')->assertSee('Coffee mug')->assertDontSee('Plain tee');
+        $this->get('/admin/inventory?q=CAP-0')->assertSee('Baseball cap')->assertDontSee('Coffee mug');
     }
 
     public function test_deleted_products_and_variants_are_not_listed(): void
@@ -69,16 +69,16 @@ class StockScreensTest extends TestCase
         $this->variant('MUG-01', 'Coffee mug', 2)->product->delete();
         $this->variant('CAP-01', 'Baseball cap')->delete();
 
-        $this->get('/inventory')->assertDontSee('Coffee mug')->assertDontSee('Baseball cap');
+        $this->get('/admin/inventory')->assertDontSee('Coffee mug')->assertDontSee('Baseball cap');
     }
 
     public function test_adding_removing_and_counting_stock_through_the_form(): void
     {
         $variant = $this->variant('MUG-01', 'Coffee mug');
-        $url = "/inventory/variants/{$variant->id}/adjustments";
+        $url = "/admin/inventory/variants/{$variant->id}/adjustments";
 
         $this->post($url, ['mode' => 'add', 'quantity' => 12, 'reason' => 'received', 'note' => ' Invoice 7 '])
-            ->assertRedirect("/inventory/variants/{$variant->id}")
+            ->assertRedirect("/admin/inventory/variants/{$variant->id}")
             ->assertSessionHas('success');
         $this->post($url, ['mode' => 'remove', 'quantity' => 2, 'reason' => 'damaged']);
         $this->post($url, ['mode' => 'count', 'quantity' => 9]);
@@ -90,13 +90,13 @@ class StockScreensTest extends TestCase
         $this->assertSame(AdjustmentReason::StockCount, $movements[2]->reason);
         $this->assertSame([$this->manager->id], $movements->pluck('user_id')->unique()->values()->all());
 
-        $this->get("/inventory/variants/{$variant->id}")->assertOk()->assertSee('Invoice 7')->assertSee('Stock count');
+        $this->get("/admin/inventory/variants/{$variant->id}")->assertOk()->assertSee('Invoice 7')->assertSee('Stock count');
     }
 
     public function test_the_form_validates_its_input(): void
     {
         $variant = $this->variant('MUG-01', 'Coffee mug');
-        $url = "/inventory/variants/{$variant->id}/adjustments";
+        $url = "/admin/inventory/variants/{$variant->id}/adjustments";
 
         $this->post($url, ['mode' => 'add', 'quantity' => 0, 'reason' => 'received'])->assertSessionHasErrors('quantity');
         $this->post($url, ['mode' => 'add', 'quantity' => 1])->assertSessionHasErrors('reason');
@@ -112,9 +112,9 @@ class StockScreensTest extends TestCase
     {
         $variant = $this->variant('MUG-01', 'Coffee mug', 2);
 
-        $this->from("/inventory/variants/{$variant->id}")
-            ->post("/inventory/variants/{$variant->id}/adjustments", ['mode' => 'remove', 'quantity' => 5, 'reason' => 'lost'])
-            ->assertRedirect("/inventory/variants/{$variant->id}")
+        $this->from("/admin/inventory/variants/{$variant->id}")
+            ->post("/admin/inventory/variants/{$variant->id}/adjustments", ['mode' => 'remove', 'quantity' => 5, 'reason' => 'lost'])
+            ->assertRedirect("/admin/inventory/variants/{$variant->id}")
             ->assertSessionHas('error', 'Only 2 in stock for MUG-01; you cannot remove 5.');
 
         $this->assertSame(2, app(StockService::class)->find($variant)->on_hand);
@@ -123,15 +123,15 @@ class StockScreensTest extends TestCase
     public function test_setting_and_clearing_a_variant_threshold(): void
     {
         $variant = $this->variant('MUG-01', 'Coffee mug', 8);
-        $url = "/inventory/variants/{$variant->id}/threshold";
+        $url = "/admin/inventory/variants/{$variant->id}/threshold";
 
         $this->put($url, ['low_stock_threshold' => 10])->assertSessionHas('success');
         $this->assertSame(10, app(StockService::class)->find($variant)->low_stock_threshold);
-        $this->get('/inventory?status=low')->assertSee('Coffee mug');
+        $this->get('/admin/inventory?status=low')->assertSee('Coffee mug');
 
         $this->put($url, ['low_stock_threshold' => ''])->assertSessionHas('success');
         $this->assertNull(app(StockService::class)->find($variant)->low_stock_threshold);
-        $this->get('/inventory?status=low')->assertDontSee('Coffee mug');
+        $this->get('/admin/inventory?status=low')->assertDontSee('Coffee mug');
 
         $this->put($url, ['low_stock_threshold' => -1])->assertSessionHasErrors('low_stock_threshold');
     }
@@ -141,10 +141,10 @@ class StockScreensTest extends TestCase
         $mug = $this->variant('MUG-01', 'Coffee mug', 5);
         $this->variant('CAP-01', 'Baseball cap', 7);
 
-        $this->get('/inventory/movements')->assertOk()->assertSee('Coffee mug')->assertSee('Baseball cap')->assertSee('+5');
-        $this->get("/inventory/movements?variant={$mug->id}")->assertSee('Coffee mug')->assertDontSee('Baseball cap');
-        $this->get('/inventory/movements?q=CAP')->assertSee('Baseball cap')->assertDontSee('Coffee mug');
-        $this->get('/inventory/movements?type=sale')->assertSee('No stock movements');
+        $this->get('/admin/inventory/movements')->assertOk()->assertSee('Coffee mug')->assertSee('Baseball cap')->assertSee('+5');
+        $this->get("/admin/inventory/movements?variant={$mug->id}")->assertSee('Coffee mug')->assertDontSee('Baseball cap');
+        $this->get('/admin/inventory/movements?q=CAP')->assertSee('Baseball cap')->assertDontSee('Coffee mug');
+        $this->get('/admin/inventory/movements?type=sale')->assertSee('No stock movements');
     }
 
     public function test_history_of_a_deleted_variant_stays_visible(): void
@@ -152,8 +152,8 @@ class StockScreensTest extends TestCase
         $mug = $this->variant('MUG-01', 'Coffee mug', 5);
         $mug->delete();
 
-        $this->get('/inventory/movements')->assertOk()->assertSee('Coffee mug')->assertSee('(deleted)');
-        $this->get("/inventory/variants/{$mug->id}")->assertNotFound();
+        $this->get('/admin/inventory/movements')->assertOk()->assertSee('Coffee mug')->assertSee('(deleted)');
+        $this->get("/admin/inventory/variants/{$mug->id}")->assertNotFound();
     }
 
     public function test_the_dashboard_counts_low_and_out_of_stock_sellable_variants(): void
@@ -165,23 +165,23 @@ class StockScreensTest extends TestCase
         // A draft product is not counted: shoppers cannot buy it yet.
         Product::factory()->withVariant()->create();
 
-        $response = $this->get('/dashboard')->assertOk()->assertSee('Inventory');
+        $response = $this->get('/admin/dashboard')->assertOk()->assertSee('Inventory');
         $this->assertSame(['low' => 1, 'out' => 2], $response->viewData('stock'));
     }
 
     public function test_the_dashboard_hides_stock_from_users_without_inventory_access(): void
     {
-        $this->actingAs($this->staff())->get('/dashboard')->assertOk()->assertViewHas('stock', null);
+        $this->actingAs($this->staff())->get('/admin/dashboard')->assertOk()->assertViewHas('stock', null);
     }
 
     public function test_the_store_threshold_is_editable_in_settings(): void
     {
         $this->actingAs($this->admin());
 
-        $this->put('/settings', ['settings' => ['inventory.low_stock_threshold' => '-2']])
+        $this->put('/admin/settings', ['settings' => ['inventory.low_stock_threshold' => '-2']])
             ->assertSessionHasErrors('settings.inventory.low_stock_threshold');
 
-        $this->put('/settings', ['settings' => ['inventory.low_stock_threshold' => '12']])->assertSessionHasNoErrors();
+        $this->put('/admin/settings', ['settings' => ['inventory.low_stock_threshold' => '12']])->assertSessionHasNoErrors();
         $this->assertSame(12, app(StockService::class)->defaultThreshold());
     }
 }

@@ -30,11 +30,11 @@ class ShopperAdminWebTest extends TestCase
     {
         $shopper = ShopperAccount::factory()->create(['name' => 'Asha Patel']);
 
-        $this->asStaff($this->withRole('marketing'))->get('/shoppers')->assertForbidden();
-        $this->get("/shoppers/{$shopper->uuid}")->assertForbidden();
+        $this->asStaff($this->withRole('marketing'))->get('/admin/shoppers')->assertForbidden();
+        $this->get("/admin/shoppers/{$shopper->uuid}")->assertForbidden();
 
-        $this->asStaff($this->withRole('support'))->get('/shoppers')->assertOk()->assertSee('Asha Patel');
-        $this->get('/dashboard')->assertSee(route('shoppers.index'));
+        $this->asStaff($this->withRole('support'))->get('/admin/shoppers')->assertOk()->assertSee('Asha Patel');
+        $this->get('/admin/dashboard')->assertSee(route('shoppers.index'));
     }
 
     public function test_the_table_searches_and_filters(): void
@@ -57,7 +57,7 @@ class ShopperAdminWebTest extends TestCase
         $this->setUpStore();
         $order = $this->placeOrder('cod');
 
-        $this->asStaff($this->withRole('order-manager'))->get("/shoppers/{$this->shopper->uuid}")
+        $this->asStaff($this->withRole('order-manager'))->get("/admin/shoppers/{$this->shopper->uuid}")
             ->assertOk()
             ->assertSee($this->shopper->email)
             ->assertSee($this->address->line1)
@@ -65,6 +65,6 @@ class ShopperAdminWebTest extends TestCase
             ->assertSee(route('orders.show', $order));
 
         // Shoppers have no edit or delete actions here.
-        $this->put("/shoppers/{$this->shopper->uuid}", ['name' => 'X'])->assertMethodNotAllowed();
+        $this->put("/admin/shoppers/{$this->shopper->uuid}", ['name' => 'X'])->assertMethodNotAllowed();
     }
 }

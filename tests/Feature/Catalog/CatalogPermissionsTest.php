@@ -37,12 +37,12 @@ class CatalogPermissionsTest extends TestCase
         $this->actingAs($this->productManager());
 
         foreach (['products', 'categories', 'brands', 'attributes', 'hsn-codes'] as $screen) {
-            $this->get("/catalog/{$screen}")->assertOk();
+            $this->get("/admin/{$screen}")->assertOk();
         }
 
-        $this->get('/catalog/products/create')->assertOk();
-        $this->get('/catalog/hsn-codes/create')->assertForbidden();
-        $this->post('/catalog/hsn-codes', ['code' => '6109', 'description' => 'T-shirts', 'gst_rate' => '5'])->assertForbidden();
+        $this->get('/admin/products/create')->assertOk();
+        $this->get('/admin/hsn-codes/create')->assertForbidden();
+        $this->post('/admin/hsn-codes', ['code' => '6109', 'description' => 'T-shirts', 'gst_rate' => '5'])->assertForbidden();
         $this->assertSame(0, HsnCode::query()->count());
     }
 
@@ -51,16 +51,16 @@ class CatalogPermissionsTest extends TestCase
         $this->actingAs($this->staff());
 
         foreach (['products', 'categories', 'brands', 'attributes', 'hsn-codes'] as $screen) {
-            $this->get("/catalog/{$screen}")->assertForbidden();
+            $this->get("/admin/{$screen}")->assertForbidden();
         }
     }
 
     public function test_the_sidebar_shows_the_catalog_group_only_to_catalog_users(): void
     {
-        $this->actingAs($this->productManager())->get('/catalog/products')
+        $this->actingAs($this->productManager())->get('/admin/products')
             ->assertSee('Catalog')->assertSee('HSN codes')->assertDontSee('>CRM<', false);
 
-        $this->actingAs($this->staff())->get('/dashboard')
+        $this->actingAs($this->staff())->get('/admin/dashboard')
             ->assertDontSee('HSN codes')->assertSee('Customers');
     }
 

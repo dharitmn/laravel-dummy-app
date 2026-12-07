@@ -92,7 +92,7 @@ class AudienceSeparationTest extends TestCase
         $shopper = ShopperAccount::factory()->create();
 
         $this->actingAs($shopper, 'customer')
-            ->get('/dashboard')
+            ->get('/admin/dashboard')
             ->assertRedirect(route('login'));
     }
 
@@ -100,7 +100,7 @@ class AudienceSeparationTest extends TestCase
     {
         $admin = $this->admin();
 
-        $this->actingAs($admin, 'web')->get('/dashboard')->assertOk();
+        $this->actingAs($admin, 'web')->get('/admin/dashboard')->assertOk();
 
         $this->assertTrue(Auth::guard('web')->check());
         $this->assertFalse(Auth::guard('customer')->check());

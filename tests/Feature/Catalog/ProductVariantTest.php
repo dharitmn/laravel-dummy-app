@@ -54,7 +54,7 @@ class ProductVariantTest extends TestCase
 
     private function addVariant(Product $product, string $sku, array $values)
     {
-        return $this->post("/catalog/products/{$product->id}/variants", [
+        return $this->post("/admin/products/{$product->id}/variants", [
             'sku' => $sku, 'price' => '499', 'is_active' => '1',
             'attribute_value_ids' => array_map(fn ($value) => $this->value($value), $values),
         ]);
@@ -107,7 +107,7 @@ class ProductVariantTest extends TestCase
         $product = Product::factory()->withVariant(['sku' => 'PLAIN'])->create();
         $variant = $product->variants()->sole();
 
-        $this->put("/catalog/products/{$product->id}/variants/{$variant->id}", [
+        $this->put("/admin/products/{$product->id}/variants/{$variant->id}", [
             'sku' => 'PLAIN', 'price' => '100', 'is_active' => '1', 'attribute_value_ids' => [$this->value('L')],
         ])->assertSessionHas('success');
 
@@ -120,7 +120,7 @@ class ProductVariantTest extends TestCase
         $product = $this->product();
         $variant = $product->variants()->sole();
 
-        $this->delete("/catalog/products/{$product->id}/variants/{$variant->id}")->assertSessionHas('error');
+        $this->delete("/admin/products/{$product->id}/variants/{$variant->id}")->assertSessionHas('error');
         $this->assertNotSoftDeleted($variant);
     }
 
@@ -131,22 +131,22 @@ class ProductVariantTest extends TestCase
         $product->update(['status' => 'published', 'published_at' => now()]);
         [$first, $second] = $product->variants()->get()->all();
 
-        $this->put("/catalog/products/{$product->id}/variants/{$second->id}", [
+        $this->put("/admin/products/{$product->id}/variants/{$second->id}", [
             'sku' => $second->sku, 'price' => '499', 'is_active' => '0',
             'attribute_value_ids' => [$this->value('M'), $this->value('Red')],
         ])->assertSessionHas('success');
 
         // $first is now the only active variant: it can be neither deactivated nor deleted.
-        $this->put("/catalog/products/{$product->id}/variants/{$first->id}", [
+        $this->put("/admin/products/{$product->id}/variants/{$first->id}", [
             'sku' => $first->sku, 'price' => '499', 'is_active' => '0',
             'attribute_value_ids' => [$this->value('S'), $this->value('Red')],
         ])->assertSessionHas('error');
         $this->assertTrue($first->fresh()->is_active);
 
-        $this->delete("/catalog/products/{$product->id}/variants/{$first->id}")->assertSessionHas('error');
+        $this->delete("/admin/products/{$product->id}/variants/{$first->id}")->assertSessionHas('error');
         $this->assertNotSoftDeleted($first);
 
-        $this->delete("/catalog/products/{$product->id}/variants/{$second->id}")->assertSessionHas('success');
+        $this->delete("/admin/products/{$product->id}/variants/{$second->id}")->assertSessionHas('success');
         $this->assertSoftDeleted($second);
     }
 
@@ -155,8 +155,8 @@ class ProductVariantTest extends TestCase
         $product = $this->product();
         $foreign = Product::factory()->withVariant()->create()->variants()->sole();
 
-        $this->get("/catalog/products/{$product->id}/variants/{$foreign->id}/edit")->assertNotFound();
-        $this->delete("/catalog/products/{$product->id}/variants/{$foreign->id}")->assertNotFound();
+        $this->get("/admin/products/{$product->id}/variants/{$foreign->id}/edit")->assertNotFound();
+        $this->delete("/admin/products/{$product->id}/variants/{$foreign->id}")->assertNotFound();
     }
 
     public function test_the_variant_edit_form_renders(): void
@@ -164,7 +164,7 @@ class ProductVariantTest extends TestCase
         $product = $this->product();
         $variant = $product->variants()->sole();
 
-        $this->get("/catalog/products/{$product->id}/variants/{$variant->id}/edit")
+        $this->get("/admin/products/{$product->id}/variants/{$variant->id}/edit")
             ->assertOk()->assertSee('TEE-S-RED')->assertSee('Colour');
     }
 }

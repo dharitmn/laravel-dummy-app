@@ -74,7 +74,7 @@ class SalesReportTest extends TestCase
     {
         $this->trade();
 
-        $report = $this->asStaff($this->admin())->get('/reports/sales?from=2026-12-01&to=2026-12-07')
+        $report = $this->asStaff($this->admin())->get('/admin/reports/sales?from=2026-12-01&to=2026-12-07')
             ->assertOk()
             ->assertSee('Sales report')
             ->assertViewHas('report')
@@ -112,11 +112,11 @@ class SalesReportTest extends TestCase
         ['shipped' => $shipped] = $this->trade();
         $this->asStaff($this->admin());
 
-        $daily = $this->get('/reports/sales/daily.csv?from=2026-12-06&to=2026-12-07')->assertOk();
+        $daily = $this->get('/admin/reports/sales/daily.csv?from=2026-12-06&to=2026-12-07')->assertOk();
         $this->assertStringContainsString('text/csv', $daily->headers->get('Content-Type'));
         $this->assertSame("date,orders,sales,refunds,net\n2026-12-06,0,0.00,0.00,0.00\n2026-12-07,3,3690.00,100.00,3590.00\n", $daily->streamedContent());
 
-        $invoices = $this->get('/reports/sales/invoices.csv?from=2026-12-07&to=2026-12-07')->assertOk()->streamedContent();
+        $invoices = $this->get('/admin/reports/sales/invoices.csv?from=2026-12-07&to=2026-12-07')->assertOk()->streamedContent();
         $lines = explode("\n", trim($invoices));
         $this->assertCount(2, $lines);
         $this->assertStringStartsWith('invoice_number,invoice_date,order_number,buyer_name', $lines[0]);
@@ -127,16 +127,16 @@ class SalesReportTest extends TestCase
 
     public function test_reports_need_reports_view_and_a_valid_period(): void
     {
-        $this->asStaff($this->manager)->get('/reports/sales')->assertForbidden();
-        $this->get('/reports/sales/invoices.csv')->assertForbidden();
-        $this->get('/dashboard')->assertDontSee(route('reports.sales'));
+        $this->asStaff($this->manager)->get('/admin/reports/sales')->assertForbidden();
+        $this->get('/admin/reports/sales/invoices.csv')->assertForbidden();
+        $this->get('/admin/dashboard')->assertDontSee(route('reports.sales'));
 
         $this->asStaff($this->admin());
-        $this->get('/dashboard')->assertSee(route('reports.sales'));
-        $this->get('/reports/sales')->assertOk();
-        $this->from('/reports/sales')->get('/reports/sales?from=2026-12-07&to=2026-12-01')->assertSessionHasErrors('to');
-        $this->from('/reports/sales')->get('/reports/sales?from=2025-01-01&to=2026-12-01')->assertSessionHasErrors('to');
-        $this->from('/reports/sales')->get('/reports/sales?from=07-12-2026')->assertSessionHasErrors('from');
+        $this->get('/admin/dashboard')->assertSee(route('reports.sales'));
+        $this->get('/admin/reports/sales')->assertOk();
+        $this->from('/admin/reports/sales')->get('/admin/reports/sales?from=2026-12-07&to=2026-12-01')->assertSessionHasErrors('to');
+        $this->from('/admin/reports/sales')->get('/admin/reports/sales?from=2025-01-01&to=2026-12-01')->assertSessionHasErrors('to');
+        $this->from('/admin/reports/sales')->get('/admin/reports/sales?from=07-12-2026')->assertSessionHasErrors('from');
     }
 
     public function test_the_staff_api_returns_the_same_report(): void
@@ -158,7 +158,7 @@ class SalesReportTest extends TestCase
     {
         $this->trade();
 
-        $this->asStaff($this->withRole('support'))->get('/dashboard')
+        $this->asStaff($this->withRole('support'))->get('/admin/dashboard')
             ->assertOk()
             ->assertSee('Orders today')
             ->assertSee('₹3,690.00')
@@ -167,6 +167,6 @@ class SalesReportTest extends TestCase
         $stats = $this->actingAsStaffToken($this->manager)->getJson('/api/v1/admin/dashboard')->assertOk()->json('data.stats.commerce');
         $this->assertSame(['orders_today' => 3, 'sales_today' => '3690.00', 'to_fulfil' => 2, 'awaiting_payment' => 1, 'failed_refunds' => 0], $stats);
 
-        $this->asStaff($this->withRole('product-manager'))->get('/dashboard')->assertOk()->assertDontSee('Orders today');
+        $this->asStaff($this->withRole('product-manager'))->get('/admin/dashboard')->assertOk()->assertDontSee('Orders today');
     }
 }
