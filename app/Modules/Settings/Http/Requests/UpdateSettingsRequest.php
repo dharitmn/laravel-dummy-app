@@ -55,6 +55,7 @@ class UpdateSettingsRequest extends FormRequest
             'tax.shipping_gst_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'payments.cod_enabled' => ['nullable', 'boolean'],
             'payments.cod_max_order_value' => ['nullable', 'numeric', 'min:0'],
+            'inventory.low_stock_threshold' => ['required', 'integer', 'min:0', 'max:1000000'],
         ];
     }
 

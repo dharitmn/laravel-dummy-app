@@ -13,6 +13,8 @@ use App\Modules\Catalog\Models\HsnCode;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Services\CategoryService;
 use App\Modules\Catalog\Services\ProductService;
+use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Inventory\Services\StockService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -24,6 +26,7 @@ class ProductController extends Controller
     public function __construct(
         protected ProductService $products,
         protected CategoryService $categories,
+        protected StockService $stock,
     ) {
     }
 
@@ -66,6 +69,10 @@ class ProductController extends Controller
             'product' => $product,
             'attributes' => Attribute::query()->with('values')->orderBy('position')->orderBy('name')->get(),
             'publishProblems' => $this->products->publishProblems($product),
+            // Null hides the stock column for users without inventory.view.
+            'stockByVariant' => auth()->user()->can('viewAny', Inventory::class)
+                ? $this->stock->levelsFor($product->variants)
+                : null,
         ]);
     }
 

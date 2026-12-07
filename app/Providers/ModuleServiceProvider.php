@@ -18,6 +18,8 @@ use App\Modules\Catalog\Policies\HsnCodePolicy;
 use App\Modules\Catalog\Policies\ProductPolicy;
 use App\Modules\Customer\Models\Customer;
 use App\Modules\Customer\Policies\CustomerPolicy;
+use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Inventory\Policies\InventoryPolicy;
 use App\Modules\Project\Models\Project;
 use App\Modules\Project\Policies\ProjectPolicy;
 use App\Modules\RolePermission\Policies\RolePolicy;
@@ -46,6 +48,7 @@ class ModuleServiceProvider extends ServiceProvider
         Brand::class => BrandPolicy::class,
         Attribute::class => AttributePolicy::class,
         Product::class => ProductPolicy::class,
+        Inventory::class => InventoryPolicy::class,
     ];
 
     public function register(): void
@@ -76,6 +79,7 @@ class ModuleServiceProvider extends ServiceProvider
         'Catalog',
         'Customer',
         'Dashboard',
+        'Inventory',
         'Mobile',
         'Notification',
         'Project',

@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MySQL test suite (`composer test-mysql`).
 - Catalog administration under `/catalog`: HSN codes with GST rates, categories, brands, attributes, products with variants, images and a publish workflow.
 - Catalog permissions, given to the product-manager role.
+- Inventory under `/inventory`: stock levels per variant, stock adjustments with a reason, stock counts, low-stock thresholds and a permanent stock movement history.
+- Low-stock alerts (in-app and email) to staff who can adjust stock; a store-wide low-stock threshold setting.
+- Stock column on the product page and low and out-of-stock counts on the dashboard.
+- Inventory permissions, given to the inventory-manager role (and view-only to product managers).
 
 ### Changed
 - Upgraded to NativePHP Mobile 4.6.1 with PHP `^8.4`; the app boots in WebView mode at `/mobile/dashboard`.
@@ -24,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mobile login shows the underlying error when `APP_DEBUG` is on.
 - API tokens now carry an audience (staff or shopper) and expire (staff 30 days, shopper 60 days).
 - Default currency is INR.
-- The admin sidebar is grouped into Catalog, CRM and System sections.
+- The admin sidebar is grouped into Catalog, Inventory, CRM and System sections.
 - Role permissions are only ever added by updates; changes made in the roles screen are kept.
 
 ### Fixed

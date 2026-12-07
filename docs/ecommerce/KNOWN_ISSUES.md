@@ -119,3 +119,23 @@ Uploads (up to 4 MB) are stored and served as uploaded, with no resizing or thum
 from the `public` disk, which needs `php artisan storage:link` on each server. Fix before
 the storefront and app (Phases 6–7): generate resized copies, or move images to object
 storage with a resizing service.
+
+## Inventory (Phase 3)
+
+**K24. No warehouse management screen.**
+The migration creates one default warehouse, "Main warehouse" (code `MAIN`, no state code),
+and every stock screen works on it (D6). Its name and state code can only be changed in
+the database for now. Fix: add a warehouse screen and a warehouse picker on the stock
+screens when the store opens a second warehouse.
+
+**K25. Deleting a variant or product leaves its stock behind, hidden.**
+Stock rows and movements of a deleted variant are kept (the ledger is permanent) but no
+longer listed on the stock screens; the movement history still shows them as deleted.
+Units still on the shelf are no longer counted anywhere. Workaround: record a stock count of
+zero before deleting a variant that still has stock. Fix: warn or refuse in
+`ProductVariantService::delete()` when stock is on hand (decide with the owner).
+
+**K26. Low-stock alerts need a queue worker.**
+`LowStockNotification` is queued like the existing project notification. With
+`QUEUE_CONNECTION=database` the alerts wait in the `jobs` table until
+`php artisan queue:work` runs. Production setup is Phase 8.

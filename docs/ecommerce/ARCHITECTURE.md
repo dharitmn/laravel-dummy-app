@@ -43,18 +43,20 @@ files must not add `api/v1` themselves.
 | Account | `ShopperAccount` model, shopper registration and token login API (Phase 1) |
 | Auth | Staff web login, password reset, email verification, staff API token login, failed-login activity log |
 | Catalog | HSN codes and GST rates, category tree, brands, attributes and values, products, variants, images, publish workflow; admin screens under `/catalog` (Phase 2, rules in A13) |
+| Inventory | Default warehouse, stock per variant and warehouse, `StockService` (locked adjustments, stock counts, append-only ledger, low-stock alerts), admin screens under `/inventory` (Phase 3, rules in A15) |
 | User | Staff user management, staff profile, push token storage |
 | RolePermission | Roles and permissions (Spatie), `StaffRole` enum, protected `super-admin` and `admin` roles |
 | Settings | Typed key/value settings, cached as a plain array (`SettingsService`, A14) |
 | Notification | Database + mail notifications, header bell, API |
-| Dashboard | CRM statistics, recent activity, upcoming deadlines; CRM numbers only for users with CRM permissions, a catalog card for catalog users |
+| Dashboard | CRM statistics, recent activity, upcoming deadlines; CRM numbers only for users with CRM permissions, a catalog card for catalog users, low and out-of-stock counts for inventory users (web only) |
 | Customer | CRM leads/accounts (not shoppers). To be retired (D1) |
 | Project | CRM projects linked to CRM customers. To be retired (D1) |
 | Mobile | Staff mobile app screens (Blade in WebView) and `ApiClient`. To be replaced (D4) |
-| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository`, `TokenAudience` enum, `EnsureTokenAudience` middleware (alias `audience`), `Support\Money` (₹ with Indian digit grouping, percentages) |
+| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository`, `TokenAudience` enum, `EnsureTokenAudience` middleware (alias `audience`), `Support\Money` (₹ with Indian digit grouping, percentages), `Exceptions\BusinessRuleViolation` (base of the catalog and inventory rule errors) |
 
 Other application code: `app/Livewire/` (CustomersTable, ProjectsTable, UsersTable,
 NotificationBell, Catalog/ProductsTable, Catalog/BrandsTable, Catalog/HsnCodesTable,
+Inventory/StockLevelsTable, Inventory/StockMovementsTable,
 Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 `app/NativeComponents/Home.php` (parked native screen).
 
@@ -99,14 +101,18 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 
 - Tailwind CSS 4 via Vite. No JavaScript framework beyond what Livewire ships.
 - Admin layout `resources/views/components/app-layout.blade.php`: sidebar with
-  permission-gated links grouped in `x-nav-group` sections (Catalog, CRM, System; a section
+  permission-gated links grouped in `x-nav-group` sections (Catalog, Inventory, CRM, System; a section
   shows only when the user can see one of its links), light/dark theme toggled by a `dark`
   class saved in `localStorage`.
 - Blade components: button, input, select, textarea, checkbox, label, badge, card,
   toast, empty-state, nav-link, nav-group, input-error.
 - Catalog screens are plain forms posted to Web controllers, with Livewire for the list
   tables. Admin checkbox fields send a hidden `0` first, so an unticked box is `false`.
-  Business-rule refusals (`CatalogRuleViolation`) come back as an error toast.
+  Business-rule refusals (`CatalogRuleViolation`, `InventoryRuleViolation`, both extending
+  `BusinessRuleViolation`) come back as an error toast with the form input kept.
+- Inventory screens follow the same pattern: stock levels and movement history are Livewire
+  tables; the variant stock page posts adjustment and threshold forms (Alpine hides the
+  reason field for stock counts).
 - New Tailwind classes in Blade files need `npm run build` before they appear.
 - Livewire tables keep search and filters in the URL (`#[Url]`) and paginate server-side.
 
@@ -151,7 +157,7 @@ Follow the existing `app/Modules/<Module>` layout:
 | --- | --- |
 | Account | `ShopperAccount` model, `customer` guard, registration, login, profile, addresses |
 | Catalog | Built in Phase 2 (see section 1). Phase 4 adds the public catalog API on the same services |
-| Inventory | Warehouses, stock levels, adjustments, movements, low-stock alerts |
+| Inventory | Built in Phase 3 (see section 1). Phase 4 adds reservations and sales on the same `StockService` |
 | Cart | Guest and shopper carts, merge on login, wishlist |
 | Checkout | Pricing, GST tax service, shipping charges, coupons, quote, order placement |
 | Order | Order lifecycle, status history, cancellation, returns, tax invoices |
@@ -176,7 +182,8 @@ Follow the existing `app/Modules/<Module>` layout:
 - Staff roles exist since Phase 1 (super-admin as an all-permissions role, A10). Each
   later phase adds its module's permissions in `resource.action` form and grants them to
   the matching commerce role, additively (D7): a seeder constant pair plus one migration
-  that calls `RolePermissionSeeder::grant()`. Phase 2 did this for the catalog.
+  that calls `RolePermissionSeeder::grant()`. Phase 2 did this for the catalog, Phase 3 for
+  inventory.
 
 ### Payments (D3)
 
@@ -209,7 +216,9 @@ No rate or charge is written in code; all come from `hsn_codes`, `settings` and
 
 ### Inventory (A7, D6)
 
-- One default warehouse at launch; all stock tables are keyed by warehouse.
+- One default warehouse at launch; all stock tables are keyed by warehouse (built in
+  Phase 3, A15). `StockService` already locks one row per change; Phase 4 adds a method
+  that locks several rows in ascending ID order for an order.
 - Checkout locks the relevant `inventories` rows with `FOR UPDATE` in ascending ID order
   inside the order transaction, checks `on_hand - reserved`, then writes the change and a
   `stock_movements` row.

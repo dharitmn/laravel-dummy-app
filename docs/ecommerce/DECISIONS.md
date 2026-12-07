@@ -287,3 +287,33 @@ stores do not rebuild objects: a cached object comes back as `__PHP_Incomplete_C
 Cache only arrays and scalars, and wrap them (`collect(...)`) after reading. The test suite
 uses the array store, which does not serialize, so a test that covers a cached value must
 set `cache.stores.array.serialize` to `true` (see `SettingsCacheTest`).
+
+### A15. Inventory rules — Approved 2026-12-07 (Phase 3)
+
+- **One way to change stock.** Only `StockService` writes `inventories.on_hand` and
+  `reserved`. Each change runs in a transaction, locks the inventory row with
+  `SELECT … FOR UPDATE`, and writes one `stock_movements` row with the signed change and the
+  quantities after it. The ledger is append-only: the model refuses update and delete, and
+  mistakes are fixed with a correcting adjustment.
+- **Limits.** `on_hand` never goes below zero and never below `reserved`. Available stock
+  is `on_hand - reserved`; it is what checkout may sell (Phase 4).
+- **Adjustments.** Staff add or remove stock with a required reason (received, damaged,
+  lost, correction, other; "other" needs a note), or record a physical stock count that sets
+  `on_hand` and stores the difference. A count that matches writes nothing.
+- **Rows.** An inventory row is created at zero the first time a variant's stock changes;
+  no row means zero. Deleted variants and variants of deleted products cannot change stock.
+- **Thresholds and alerts.** Each variant may have its own low-stock threshold; otherwise
+  the store setting `inventory.low_stock_threshold` (default 5, editable under Settings)
+  applies. When available stock falls from above the threshold to the threshold or below, a
+  `LowStockNotification` (database, and mail when `notifications.email_enabled`) goes to
+  every active user holding `inventory.adjust`, after the transaction commits. One alert per
+  crossing: stock has to rise above the threshold again before the next alert.
+- **Permissions.** `inventory.view` (stock screens, stock column on the product workspace,
+  dashboard card) and `inventory.adjust` (adjustments and thresholds). Inventory managers
+  get both; product managers get `inventory.view` so they see stock next to the variants
+  they manage. Granted additively (D7) by migration `2026_12_07_300005`.
+- **Warehouse.** Screens and service calls use the default warehouse unless a warehouse is
+  passed. There is no warehouse management screen yet (K24).
+- **Rule errors.** Services throw `InventoryRuleViolation`, which shares
+  `App\Modules\Shared\Exceptions\BusinessRuleViolation` with `CatalogRuleViolation`: error
+  toast with the form input kept on the web, 422 envelope for JSON.

@@ -4,6 +4,39 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-07 — Phase 3: inventory (branch `feature/ecommerce-phase-3`)
+
+Commits: `28c8bc7` (inventory, 3.1–3.7), plus the docs commit. Earlier in the session:
+`2922a93` on the Phase 2 branch (NEXT_STEPS: the owner opens the Phase 2 pull request,
+because `gh` is not installed).
+
+- **Branching.** Phase 2 was not merged into `master` yet, and inventory needs
+  `product_variants`, so `feature/ecommerce-phase-3` starts from `feature/ecommerce-phase-2`.
+  Its pull request shows both phases until Phase 2 is merged.
+- **Inventory module.** `warehouses` (one default, created by the migration),
+  `inventories` and the append-only `stock_movements` ledger. `StockService` is the only
+  writer: row lock, no negative stock, never below reserved, one ledger row per change
+  (A15).
+- **Screens.** Stock levels, variant stock page with adjustment (add, remove, stock count)
+  and threshold forms, movement history; stock column on the product workspace; low and
+  out-of-stock counts on the dashboard; Inventory sidebar section.
+- **Alerts.** Queued low-stock notification to active users with `inventory.adjust`, once
+  per threshold crossing and only after commit. New setting
+  `inventory.low_stock_threshold` (default 5).
+- **Permissions.** `inventory.view` and `inventory.adjust`; inventory-manager gets both,
+  product-manager gets view (A15). Additive migration `2026_12_07_300005` (D7).
+- **Shared rule errors.** `CatalogRuleViolation` now extends the new
+  `Shared\Exceptions\BusinessRuleViolation`, also used by `InventoryRuleViolation`. Refused
+  web forms now keep their input.
+- **Tests.** Main suite 132 → 176. MySQL suite 6 → 9: row-lock wait, reading the committed
+  result after the lock, unique inventory row.
+- **Local dev database.** Applied the five new migrations to `dummy`; CRM data unchanged.
+  Smoke-tested on `dummy.test` with a temporary account, then removed it with its test
+  product, stock rows, movements, notifications and activity entries. Two alert emails went
+  to the dev mail log (`MAIL_MAILER=log`), one addressed to `admin@example.com`.
+- **New known issues.** K24 (no warehouse screen), K25 (deleted variants keep hidden stock),
+  K26 (alerts need a queue worker).
+
 ## 2026-12-07 — Phase 2: catalog (branch `feature/ecommerce-phase-2`)
 
 Commits: `7ab20f3` (settings cache fix), `821cc18` (catalog, 2.1–2.6), `0809830`
