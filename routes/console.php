@@ -38,3 +38,11 @@ Schedule::command('sanctum:prune-expired --hours=24')->daily();
 
 // Delete guest carts that expired (shop.guest_cart_days after their last change).
 Schedule::command('model:prune', ['--model' => [\App\Modules\Cart\Models\Cart::class]])->daily();
+
+// Release stock held by online orders whose payment window passed (decision A7). Each
+// order is checked with the gateway first, so a late webhook cannot lose a payment.
+Artisan::command('orders:expire-unpaid', function (\App\Modules\Payment\Services\PaymentService $payments) {
+    $this->info($payments->expireOverdue().' unpaid orders expired.');
+})->purpose('Expire online orders whose payment window has passed');
+
+Schedule::command('orders:expire-unpaid')->everyFiveMinutes()->withoutOverlapping();

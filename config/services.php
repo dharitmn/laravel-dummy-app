@@ -35,6 +35,23 @@ return [
         ],
     ],
 
+    // Razorpay (decision D3). Keys only from .env, never from code; RAZORPAY_* is removed
+    // from the mobile bundle (config/nativephp.php cleanup_env_keys).
+    'razorpay' => [
+        'key_id' => env('RAZORPAY_KEY_ID'),
+        'key_secret' => env('RAZORPAY_KEY_SECRET'),
+        'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET'),
+        'base_url' => env('RAZORPAY_BASE_URL', 'https://api.razorpay.com/v1'),
+        'timeout' => (int) env('RAZORPAY_TIMEOUT', 15),
+    ],
+
+    // Fake gateway for tests and local development (SHOP_PAYMENT_GATEWAY=fake). Moves no money.
+    'fake_gateway' => [
+        'key_id' => 'fake_key',
+        'key_secret' => env('FAKE_GATEWAY_SECRET', 'fake-gateway-secret'),
+        'webhook_secret' => env('FAKE_GATEWAY_WEBHOOK_SECRET', 'fake-webhook-secret'),
+    ],
+
     // Central API consumed by the NativePHP mobile app. MOBILE_API_BASE_URL must be
     // set for device builds: the NativePHP shell overrides APP_URL to 127.0.0.1.
     'mobile_api' => [

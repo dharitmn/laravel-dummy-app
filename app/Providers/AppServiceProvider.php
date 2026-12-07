@@ -62,6 +62,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(120)->by($request->user()?->id ?: $request->ip());
         });
 
+        // Payment gateway webhooks, per IP. Generous: gateways retry bursts.
+        RateLimiter::for('webhooks', function (Request $request) {
+            return Limit::perMinute(300)->by($request->ip());
+        });
+
         // Coupon checks, per shopper, so codes cannot be guessed quickly.
         RateLimiter::for('coupon', function (Request $request) {
             return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());

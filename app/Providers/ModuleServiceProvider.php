@@ -92,6 +92,7 @@ class ModuleServiceProvider extends ServiceProvider
         'Mobile',
         'Notification',
         'Order',
+        'Payment',
         'Project',
         'RolePermission',
         'Settings',
