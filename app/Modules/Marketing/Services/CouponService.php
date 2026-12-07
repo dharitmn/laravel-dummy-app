@@ -9,6 +9,7 @@ use App\Modules\Marketing\Enums\CouponType;
 use App\Modules\Marketing\Exceptions\CouponRuleViolation;
 use App\Modules\Marketing\Models\Coupon;
 use App\Modules\Marketing\Models\CouponUsage;
+use App\Modules\Order\Models\Order;
 
 /**
  * Coupon rules. Money in paise. The discount is on the goods subtotal only (not shipping)
@@ -92,6 +93,41 @@ class CouponService
     public function release(int $orderId): void
     {
         CouponUsage::query()->where('order_id', $orderId)->delete();
+    }
+
+    /**
+     * Admin screens. $data is validated by CouponRequest.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function create(array $data): Coupon
+    {
+        return Coupon::query()->create($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function update(Coupon $coupon, array $data): Coupon
+    {
+        $coupon->update($data);
+
+        return $coupon;
+    }
+
+    /**
+     * A coupon that orders used stays for their records and reports; staff deactivate it
+     * instead.
+     */
+    public function delete(Coupon $coupon): void
+    {
+        $orders = Order::query()->where('coupon_id', $coupon->id)->count();
+
+        if ($orders > 0 || $coupon->usages()->exists()) {
+            throw new CouponRuleViolation("{$coupon->code} has been used on ".max($orders, 1).' '.str('order')->plural(max($orders, 1)).'. Deactivate it instead.');
+        }
+
+        $coupon->delete();
     }
 
     private static function paise(mixed $amount): int

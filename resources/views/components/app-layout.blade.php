@@ -101,6 +101,14 @@
                     </x-nav-link>
                 @endcan
             </x-nav-group>
+            <x-nav-group title="Marketing">
+                @can('coupons.view')
+                    <x-nav-link :href="route('coupons.index')" :active="request()->routeIs('coupons.*')">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z" /></svg>
+                        Coupons
+                    </x-nav-link>
+                @endcan
+            </x-nav-group>
             {{-- CRM links stay until the CRM web retirement in Phase 5 (decision D1). --}}
             <x-nav-group title="CRM">
                 @can('customers.view')
