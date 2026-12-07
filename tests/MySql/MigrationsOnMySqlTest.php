@@ -17,7 +17,11 @@ class MigrationsOnMySqlTest extends MySqlTestCase
     {
         $this->assertSame('mysql', DB::connection()->getDriverName());
 
-        foreach (['users', 'shopper_accounts', 'shopper_password_reset_tokens', 'settings', 'personal_access_tokens'] as $table) {
+        foreach ([
+            'users', 'shopper_accounts', 'shopper_password_reset_tokens', 'settings', 'personal_access_tokens',
+            'hsn_codes', 'categories', 'brands', 'attributes', 'attribute_values',
+            'products', 'product_variants', 'variant_attribute_values', 'product_images',
+        ] as $table) {
             $this->assertTrue(Schema::hasTable($table), "Missing table {$table}");
         }
     }

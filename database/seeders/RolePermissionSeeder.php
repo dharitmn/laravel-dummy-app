@@ -8,14 +8,19 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
+/**
+ * Single source of truth for staff permissions. Policies and menus check these exact
+ * names.
+ *
+ * Grants are additive (decision D7): the seeder only ever adds permissions to roles and
+ * never removes any, so permissions an admin changed in the roles screen survive later
+ * migrations. Each e-commerce phase adds a pair of constants (its permissions and which
+ * roles get them) and one migration that calls grant() with only that pair.
+ */
 class RolePermissionSeeder extends Seeder
 {
-    /**
-     * Permission matrix per resource. Keep this the single source of truth —
-     * policies and menus check these exact names. Each e-commerce phase adds
-     * its module's permissions here (docs/ecommerce/IMPLEMENTATION_STATUS.md).
-     */
-    protected const PERMISSIONS = [
+    /** Pre-e-commerce resources (CRM portal). */
+    public const CORE_PERMISSIONS = [
         'dashboard' => ['view'],
         'users' => ['view', 'create', 'update', 'delete'],
         'roles' => ['view', 'create', 'update', 'delete'],
@@ -25,11 +30,18 @@ class RolePermissionSeeder extends Seeder
         'activity' => ['view'],
     ];
 
-    /**
-     * E-commerce staff roles. They start with dashboard access only; later phases
-     * grant them their module permissions (for example catalog.* to product-manager).
-     */
-    protected const COMMERCE_ROLE_PERMISSIONS = [
+    public const CORE_ROLE_PERMISSIONS = [
+        'manager' => [
+            'dashboard.view',
+            'customers.view', 'customers.create', 'customers.update', 'customers.delete',
+            'projects.view', 'projects.create', 'projects.update', 'projects.delete',
+            'activity.view',
+        ],
+        'staff' => [
+            'dashboard.view',
+            'customers.view',
+            'projects.view', 'projects.update',
+        ],
         'product-manager' => ['dashboard.view'],
         'inventory-manager' => ['dashboard.view'],
         'order-manager' => ['dashboard.view'],
@@ -37,39 +49,63 @@ class RolePermissionSeeder extends Seeder
         'marketing' => ['dashboard.view'],
     ];
 
+    /** Phase 2: catalog. */
+    public const CATALOG_PERMISSIONS = [
+        'hsn_codes' => ['view', 'create', 'update', 'delete'],
+        'categories' => ['view', 'create', 'update', 'delete'],
+        'brands' => ['view', 'create', 'update', 'delete'],
+        'attributes' => ['view', 'create', 'update', 'delete'],
+        'products' => ['view', 'create', 'update', 'delete', 'publish'],
+    ];
+
+    /**
+     * Product managers run the catalog. They can see HSN codes and assign them to
+     * products, but GST rates are a tax decision, so editing HSN codes stays with
+     * admins (decision A13).
+     */
+    public const CATALOG_ROLE_PERMISSIONS = [
+        'product-manager' => [
+            'hsn_codes.view',
+            'categories.view', 'categories.create', 'categories.update', 'categories.delete',
+            'brands.view', 'brands.create', 'brands.update', 'brands.delete',
+            'attributes.view', 'attributes.create', 'attributes.update', 'attributes.delete',
+            'products.view', 'products.create', 'products.update', 'products.delete', 'products.publish',
+        ],
+    ];
+
     public function run(): void
+    {
+        $this->grant(self::CORE_PERMISSIONS, self::CORE_ROLE_PERMISSIONS);
+        $this->grant(self::CATALOG_PERMISSIONS, self::CATALOG_ROLE_PERMISSIONS);
+    }
+
+    /**
+     * Create the given permissions, give all of them to super-admin and admin, and give
+     * each listed role its share. Additive and idempotent: nothing is ever revoked.
+     *
+     * @param  array<string, list<string>>  $permissions  resource => actions
+     * @param  array<string, list<string>>  $rolePermissions  role => permission names
+     */
+    public function grant(array $permissions, array $rolePermissions): void
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        $all = [];
+        $names = [];
 
-        foreach (self::PERMISSIONS as $resource => $actions) {
+        foreach ($permissions as $resource => $actions) {
             foreach ($actions as $action) {
-                $all[] = "{$resource}.{$action}";
+                $names[] = "{$resource}.{$action}";
                 Permission::findOrCreate("{$resource}.{$action}");
             }
         }
 
-        // Super-admin and admin hold every permission. Super-admin is additionally
-        // the only role that may grant super-admin or manage super-admin users.
-        Role::findOrCreate(StaffRole::SuperAdmin->value)->syncPermissions($all);
-        Role::findOrCreate(StaffRole::Admin->value)->syncPermissions($all);
+        // Super-admin and admin hold every permission. Super-admin is additionally the
+        // only role that may grant super-admin or manage super-admin users (A10).
+        Role::findOrCreate(StaffRole::SuperAdmin->value)->givePermissionTo($names);
+        Role::findOrCreate(StaffRole::Admin->value)->givePermissionTo($names);
 
-        Role::findOrCreate(StaffRole::Manager->value)->syncPermissions([
-            'dashboard.view',
-            'customers.view', 'customers.create', 'customers.update', 'customers.delete',
-            'projects.view', 'projects.create', 'projects.update', 'projects.delete',
-            'activity.view',
-        ]);
-
-        Role::findOrCreate(StaffRole::Staff->value)->syncPermissions([
-            'dashboard.view',
-            'customers.view',
-            'projects.view', 'projects.update',
-        ]);
-
-        foreach (self::COMMERCE_ROLE_PERMISSIONS as $role => $permissions) {
-            Role::findOrCreate($role)->syncPermissions($permissions);
+        foreach ($rolePermissions as $role => $granted) {
+            Role::findOrCreate($role)->givePermissionTo($granted);
         }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();

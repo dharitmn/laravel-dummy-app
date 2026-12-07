@@ -12,7 +12,7 @@
         <div class="mt-3 space-y-4">
             @foreach ($permissions as $group => $names)
                 <fieldset class="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
-                    <legend class="px-2 text-sm font-semibold capitalize text-gray-900 dark:text-gray-100">{{ $group }}</legend>
+                    <legend class="px-2 text-sm font-semibold capitalize text-gray-900 dark:text-gray-100">{{ str($group)->replace('_', ' ') }}</legend>
                     <div class="flex flex-wrap gap-x-6 gap-y-2">
                         @foreach ($names as $name)
                             <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">

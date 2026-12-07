@@ -1,0 +1,12 @@
+<x-app-layout title="New brand">
+    <x-card class="max-w-3xl">
+        <form method="POST" action="{{ route('catalog.brands.store') }}" enctype="multipart/form-data">
+            @csrf
+            @include('catalog.brands._form')
+            <div class="mt-6 flex justify-end gap-3">
+                <a href="{{ route('catalog.brands.index') }}"><x-button type="button" variant="secondary">Cancel</x-button></a>
+                <x-button>Create brand</x-button>
+            </div>
+        </form>
+    </x-card>
+</x-app-layout>

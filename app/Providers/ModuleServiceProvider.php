@@ -6,6 +6,16 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Modules\Auth\Listeners\LogFailedLogin;
+use App\Modules\Catalog\Models\Attribute;
+use App\Modules\Catalog\Models\Brand;
+use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\HsnCode;
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Policies\AttributePolicy;
+use App\Modules\Catalog\Policies\BrandPolicy;
+use App\Modules\Catalog\Policies\CategoryPolicy;
+use App\Modules\Catalog\Policies\HsnCodePolicy;
+use App\Modules\Catalog\Policies\ProductPolicy;
 use App\Modules\Customer\Models\Customer;
 use App\Modules\Customer\Policies\CustomerPolicy;
 use App\Modules\Project\Models\Project;
@@ -31,6 +41,11 @@ class ModuleServiceProvider extends ServiceProvider
         Role::class => RolePolicy::class,
         Customer::class => CustomerPolicy::class,
         Project::class => ProjectPolicy::class,
+        HsnCode::class => HsnCodePolicy::class,
+        Category::class => CategoryPolicy::class,
+        Brand::class => BrandPolicy::class,
+        Attribute::class => AttributePolicy::class,
+        Product::class => ProductPolicy::class,
     ];
 
     public function register(): void
@@ -58,6 +73,7 @@ class ModuleServiceProvider extends ServiceProvider
     protected array $modules = [
         'Account',
         'Auth',
+        'Catalog',
         'Customer',
         'Dashboard',
         'Mobile',
