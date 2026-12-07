@@ -20,6 +20,8 @@ class InvoiceResource extends JsonResource
 {
     public const LINK_MINUTES = 30;
 
+    public const NOT_ISSUED = 'This order has no invoice yet. It is issued when the order ships.';
+
     /**
      * @return array<string, mixed>
      */

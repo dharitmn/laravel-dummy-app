@@ -22,7 +22,6 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Staff order operations under /api/v1/admin/orders (permissions orders.* and
@@ -66,9 +65,12 @@ class StaffOrderController extends Controller
     {
         $this->authorize('view', $order);
 
-        $invoice = $order->invoice ?? throw new NotFoundHttpException('This order has no invoice yet. It is issued when the order ships.');
+        // Answered here: the API 404 handler would replace this message with "Resource not found."
+        if ($order->invoice === null) {
+            return $this->error(InvoiceResource::NOT_ISSUED, 404);
+        }
 
-        return $this->success(new InvoiceResource($invoice));
+        return $this->success(new InvoiceResource($order->invoice));
     }
 
     public function updateStatus(UpdateOrderStatusRequest $request, Order $order): JsonResponse

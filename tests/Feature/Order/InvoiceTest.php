@@ -167,7 +167,10 @@ class InvoiceTest extends TestCase
     {
         $order = $this->placeOrder('cod');
 
-        $this->actingAsShopperToken($this->shopper)->getJson("/api/v1/orders/{$order->uuid}/invoice")->assertNotFound();
+        $this->actingAsShopperToken($this->shopper)->getJson("/api/v1/orders/{$order->uuid}/invoice")
+            ->assertNotFound()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'This order has no invoice yet. It is issued when the order ships.');
         $this->actingAsShopperToken($this->shopper)->getJson("/api/v1/orders/{$order->uuid}")->assertJsonPath('data.invoice_number', null);
 
         $this->ship($order);
@@ -198,6 +201,11 @@ class InvoiceTest extends TestCase
     public function test_the_staff_api_returns_the_invoice(): void
     {
         $order = $this->placeOrder('cod');
+
+        $this->actingAsStaffToken($this->manager ??= $this->withRole('order-manager'))->getJson("/api/v1/admin/orders/{$order->uuid}/invoice")
+            ->assertNotFound()
+            ->assertJsonPath('message', 'This order has no invoice yet. It is issued when the order ships.');
+
         $this->ship($order);
 
         $this->actingAsStaffToken($this->manager)->getJson("/api/v1/admin/orders/{$order->uuid}/invoice")

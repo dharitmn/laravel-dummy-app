@@ -27,6 +27,9 @@ class SalesReportService
     /** Longest period one report covers. */
     public const MAX_DAYS = 366;
 
+    /** Products listed under "top products". */
+    public const TOP_PRODUCTS = 10;
+
     /**
      * @return list<string>
      */
@@ -114,8 +117,33 @@ class SalesReportService
                 'refunds' => self::money($row['refunds']),
                 'net' => self::money($row['sales'] - $row['refunds']),
             ], $days)),
+            'top_products' => $this->topProducts($start, $end),
             'gst' => $this->gst($start, $end),
         ];
+    }
+
+    /**
+     * Best sellers by units in the period (sold orders only), with what they brought in.
+     *
+     * @return list<array{product_id: int, name: string, units: int, sales: string}>
+     */
+    private function topProducts(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        return OrderItem::query()->toBase()
+            ->whereIn('order_id', $this->soldBetween($start, $end)->select('id'))
+            ->groupBy('product_id')
+            ->selectRaw('product_id, max(product_name) as name, sum(quantity) as units, sum(line_total) as sales')
+            ->orderByDesc('units')
+            ->orderBy('product_id')
+            ->limit(self::TOP_PRODUCTS)
+            ->get()
+            ->map(fn ($row) => [
+                'product_id' => (int) $row->product_id,
+                'name' => (string) $row->name,
+                'units' => (int) $row->units,
+                'sales' => self::money((int) round((float) $row->sales * 100)),
+            ])
+            ->all();
     }
 
     /**

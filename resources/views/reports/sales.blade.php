@@ -70,7 +70,34 @@
             <p class="mt-6 text-xs text-gray-500 dark:text-gray-400">Invoices are issued when orders ship. Returns are not netted off here (no credit notes yet).</p>
         </x-card>
 
-        <x-card title="By day">
+        <x-card title="Top products">
+            @if ($report['top_products'] === [])
+                <p class="text-sm text-gray-500 dark:text-gray-400">No sales in this period.</p>
+            @else
+                <div class="-m-4 overflow-x-auto sm:-m-6">
+                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
+                        <thead>
+                            <tr class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                                <th class="px-4 py-3">Product</th>
+                                <th class="px-4 py-3 text-right">Units</th>
+                                <th class="px-4 py-3 text-right">Sales</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 dark:divide-gray-700/60 text-gray-700 dark:text-gray-200">
+                            @foreach ($report['top_products'] as $product)
+                                <tr>
+                                    <td class="px-4 py-3">{{ $product['name'] }}</td>
+                                    <td class="px-4 py-3 text-right">{{ $product['units'] }}</td>
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">{{ $money::format($product['sales']) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </x-card>
+
+        <x-card title="By day" class="xl:col-span-2">
             <div class="-m-4 max-h-[32rem] overflow-auto sm:-m-6">
                 <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
                     <thead>

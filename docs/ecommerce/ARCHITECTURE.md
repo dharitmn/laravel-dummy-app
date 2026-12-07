@@ -40,13 +40,13 @@ files must not add `api/v1` themselves.
 
 | Module | Responsibility |
 | --- | --- |
-| Account | `ShopperAccount` model, shopper registration and token login API (Phase 1); profile, password change and reset, address book with GST state codes (Phase 4) |
+| Account | `ShopperAccount` model, shopper registration and token login API (Phase 1); profile, password change and reset, address book with GST state codes (Phase 4); read-only shopper admin screens under `/shoppers` (Phase 5) |
 | Cart | Guest and shopper carts priced from the live catalog, guest token, merge on login (Phase 4, A19) |
 | Wishlist | Shopper wishlist (Phase 4) |
 | Shipping | Shipping methods with soft delete, `ShippingProvider` contract with the flat-rate driver, admin screens under `/shipping-methods` (Phase 4) |
-| Marketing | Coupons and coupon usage (`CouponService`); no admin screen yet (Phase 4, A18, K30) |
+| Marketing | Coupons and coupon usage (`CouponService`, Phase 4, A18); coupon and banner admin screens under `/coupons` and `/banners`, `BannerService` and the public banners API (Phase 5, A20) |
 | Checkout | `TaxService` (GST), `PricingService` (quote), `OrderPlacementService` (idempotent order placement with stock locking) (Phase 4, A18) |
-| Order | Orders, items, address snapshots, status history, shipments, `OrderLifecycleService` (fulfilment, cancellation, returns), shopper and staff order APIs, order notifications (Phase 4, A16) |
+| Order | Orders, items, address snapshots, status history, shipments, `OrderLifecycleService` (fulfilment, cancellation, returns), shopper and staff order APIs, order notifications (Phase 4, A16); order admin screens under `/orders`, `OrderSearch`, shared order form requests, GST invoices (`InvoiceService`, issued when an order ships, D8) (Phase 5) |
 | Payment | `PaymentGateway` contract with Razorpay and fake drivers, `PaymentService` (intent, verify, webhooks, expiry, orphan refunds), `RefundService`, webhook ledger and job (Phase 4, A17) |
 | Auth | Staff web login, password reset, email verification, staff API token login, failed-login activity log |
 | Catalog | HSN codes and GST rates, category tree, brands, attributes and values, products, variants, images, publish workflow; admin screens under `/catalog` (Phase 2, rules in A13) |
@@ -55,15 +55,17 @@ files must not add `api/v1` themselves.
 | RolePermission | Roles and permissions (Spatie), `StaffRole` enum, protected `super-admin` and `admin` roles |
 | Settings | Typed key/value settings, cached as a plain array (`SettingsService`, A14) |
 | Notification | Database + mail notifications, header bell, API |
-| Dashboard | CRM statistics, recent activity, upcoming deadlines; CRM numbers only for users with CRM permissions, a catalog card for catalog users, low and out-of-stock counts for inventory users (web only) |
-| Customer | CRM leads/accounts (not shoppers). To be retired (D1) |
-| Project | CRM projects linked to CRM customers. To be retired (D1) |
+| Dashboard | CRM statistics, recent activity, upcoming deadlines; CRM numbers only for users with CRM permissions and while the CRM switch for that interface is on, a catalog card for catalog users, low and out-of-stock counts for inventory users (web only), commerce cards for order users (Phase 5) |
+| Report | `SalesReportService`: today's commerce numbers, the sales and GST report for a date range, the GST invoice register; admin screen `/reports/sales` with CSV downloads and `GET /api/v1/admin/reports/sales` (Phase 5) |
+| Customer | CRM leads/accounts (not shoppers). Being retired (D1): routes behind the `crm` switch; `CrmArchiveService` with `crm:backup` and `crm:restore` (Phase 5) |
+| Project | CRM projects linked to CRM customers. Routes behind the `crm` switch (D1) |
 | Mobile | Staff mobile app screens (Blade in WebView) and `ApiClient`. To be replaced (D4) |
-| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository`, `TokenAudience` enum, `EnsureTokenAudience` middleware (alias `audience`), `Support\Money` (₹ with Indian digit grouping, percentages), `Exceptions\BusinessRuleViolation` (base of every module's rule errors: catalog, inventory, cart, coupon, checkout, order, payment) |
+| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository`, `TokenAudience` enum, `EnsureTokenAudience` middleware (alias `audience`), `Support\Money` (₹ with Indian digit grouping, percentages), `Exceptions\BusinessRuleViolation` (base of every module's rule errors: catalog, inventory, cart, coupon, checkout, order, payment; not written to the error log, K34), `EnsureCrmEnabled` middleware (alias `crm`, Phase 5) |
 
 Other application code: `app/Livewire/` (CustomersTable, ProjectsTable, UsersTable,
 NotificationBell, Catalog/ProductsTable, Catalog/BrandsTable, Catalog/HsnCodesTable,
-Inventory/StockLevelsTable, Inventory/StockMovementsTable,
+Inventory/StockLevelsTable, Inventory/StockMovementsTable, Sales/OrdersTable,
+Sales/ShoppersTable,
 Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 `app/NativeComponents/Home.php` (parked native screen).
 
@@ -74,6 +76,13 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 - **Staff API:** `/api/v1/admin/*`, `auth:sanctum` + `audience:staff` → module Api
   controller → same Service → API Resource wrapped in the `ApiResponses` envelope.
 - **Shopper API:** `/api/v1/*`, `auth:sanctum` + `audience:shopper` where login is needed.
+- **One rule set for web and API (Phase 5):** where an admin screen and the staff API do
+  the same thing, they share the form request (for example
+  `Order/Http/Requests/RefundOrderRequest`, `Report/Http/Requests/SalesReportRequest`) and
+  the list query (`OrderSearch`), so validation and authorization are written once.
+- **Dates:** stored in UTC. Pages, invoices, reports and coupon or banner date inputs use
+  `config('shop.timezone')` (`SHOP_TIMEZONE`, default `Asia/Kolkata`); report days are whole
+  days in that time zone.
 - **Staff mobile app:** the NativePHP shell runs a full copy of this Laravel app on the
   phone with its own SQLite database. Screens under `/mobile/*` are Blade pages in a
   WebView. Data comes from the central server's staff API (`/api/v1/admin`) through
@@ -108,7 +117,8 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 
 - Tailwind CSS 4 via Vite. No JavaScript framework beyond what Livewire ships.
 - Admin layout `resources/views/components/app-layout.blade.php`: sidebar with
-  permission-gated links grouped in `x-nav-group` sections (Catalog, Inventory, CRM, System; a section
+  permission-gated links grouped in `x-nav-group` sections (Catalog, Inventory, Sales, Marketing, CRM,
+  System; the CRM section is hidden when `crm.web_enabled` is false; a section
   shows only when the user can see one of its links), light/dark theme toggled by a `dark`
   class saved in `localStorage`.
 - Blade components: button, input, select, textarea, checkbox, label, badge, card,
@@ -120,6 +130,11 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 - Inventory screens follow the same pattern: stock levels and movement history are Livewire
   tables; the variant stock page posts adjustment and threshold forms (Alpine hides the
   reason field for stock counts).
+- Sales screens (Phase 5): orders and shoppers are Livewire tables; the order page posts
+  status, cancel, return and refund forms (the refund form carries a key generated when the
+  page was rendered, so a double submit refunds once). Coupon and banner screens are plain
+  resource forms. The printable invoice (`invoices/show.blade.php`) is a standalone HTML page
+  with inline styles, so it prints without the app layout or Vite assets.
 - New Tailwind classes in Blade files need `npm run build` before they appear.
 - Livewire tables keep search and filters in the URL (`#[Url]`) and paginate server-side.
 
@@ -162,8 +177,7 @@ Follow the existing `app/Modules/<Module>` layout:
 
 | Module | Responsibility |
 | --- | --- |
-| Account, Catalog, Inventory, Cart, Wishlist, Checkout, Order, Payment, Shipping | Built (Phases 1–4, see section 1). Still to come on them: the storefront `customer` guard pages (Phase 6), GST tax invoices (Order, Phase 5), courier integrations (Shipping, later) |
-| Marketing | Coupons built in Phase 4; admin screens, discounts, banners and featured products in Phase 5 |
+| Account, Catalog, Inventory, Cart, Wishlist, Checkout, Order, Payment, Shipping, Marketing, Report | Built (Phases 1–5, see section 1). Still to come on them: the storefront `customer` guard pages (Phase 6), credit notes (Order, not scheduled, K35), courier integrations (Shipping, later) |
 | Review | Product reviews and ratings |
 | Storefront | Customer-facing website pages and layout |
 
@@ -235,11 +249,22 @@ No rate or charge is written in code; all come from `hsn_codes`, `settings` and
 
 ### CRM retirement (D1)
 
-- Configuration flags `crm.web_enabled` and `crm.api_enabled` (default `true`).
-  `ModuleServiceProvider` skips the Customer and Project routes, and the layout hides
-  their links and dashboard widgets, when the matching flag is `false`.
-- Tables and data are never removed. Rollback is switching the flag back on.
-- Web retirement happens at the end of Phase 5; API retirement in Phase 7 with the staff app.
+Built in Phase 5 (A20 refines D1):
+
+- `config/crm.php` flags `web_enabled` (`CRM_WEB_ENABLED`) and `api_enabled`
+  (`CRM_API_ENABLED`), both default `true`.
+- The routes stay registered (so `route()` calls keep working and `route:cache` is
+  unaffected); middleware `crm:web` / `crm:api` (`EnsureCrmEnabled`) answers 404 when the
+  flag is off. `CustomersTable` and `ProjectsTable` also refuse to boot, so Livewire
+  update requests cannot reach them.
+- With the web flag off the sidebar hides the CRM group and the dashboard leaves out CRM
+  numbers and deadlines; the staff API dashboard follows the API flag.
+- Before switching off: `php artisan crm:backup {folder outside the app}` writes customers,
+  projects and their activity-log and notification rows to one JSON file and prints its
+  SHA-256. `crm:restore {file}` inserts rows that are missing. Tables and data are never
+  removed; rollback is setting the flag back to `true`.
+- Web retirement is the owner's switch after deploying Phase 5; API retirement comes with
+  the staff app replacement (Phase 7).
 
 ### Mobile app (D4, D5)
 

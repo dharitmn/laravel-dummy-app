@@ -88,6 +88,12 @@ class SalesReportTest extends TestCase
         $this->assertCount(7, $report['days']);
         $this->assertSame(['date' => '2026-12-07', 'orders' => 3, 'sales' => '3690.00', 'refunds' => '100.00', 'net' => '3590.00'], $report['days'][6]);
         $this->assertSame(0, $report['days'][5]['orders']);
+        $this->assertSame([[
+            'product_id' => $this->variant->product_id,
+            'name' => $this->variant->product->name,
+            'units' => 6,
+            'sales' => '3540.00',
+        ]], $report['top_products']);
 
         $gst = $report['gst'];
         $this->assertSame(1, $gst['invoices']);

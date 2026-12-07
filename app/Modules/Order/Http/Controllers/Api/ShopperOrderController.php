@@ -43,7 +43,12 @@ class ShopperOrderController extends Controller
      */
     public function invoice(Request $request, string $order): JsonResponse
     {
-        $invoice = $this->own($request, $order)->invoice ?? throw new NotFoundHttpException('This order has no invoice yet. It is issued when the order ships.');
+        $invoice = $this->own($request, $order)->invoice;
+
+        // Answered here: the API 404 handler would replace this message with "Resource not found."
+        if ($invoice === null) {
+            return $this->error(InvoiceResource::NOT_ISSUED, 404);
+        }
 
         return $this->success(new InvoiceResource($invoice));
     }
