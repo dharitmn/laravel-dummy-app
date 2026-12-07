@@ -9,21 +9,28 @@ use App\Modules\Customer\Enums\CustomerStatus;
 use App\Modules\Customer\Models\Customer;
 use App\Modules\Project\Enums\ProjectStatus;
 use App\Modules\Project\Models\Project;
+use App\Modules\Report\Services\SalesReportService;
 use Spatie\Activitylog\Models\Activity;
 
 class DashboardService
 {
+    public function __construct(protected SalesReportService $sales)
+    {
+    }
+
     /**
      * Aggregate the numbers shown on both the web dashboard and mobile home.
      * CRM numbers are null for users who may not see customers or projects (for
-     * example the catalog roles), the same way users_total already works.
+     * example the catalog roles), the same way users_total already works, and when
+     * $withCrm is false: the web dashboard passes crm.web_enabled, the staff API
+     * crm.api_enabled (decision D1).
      *
      * @return array<string, mixed>
      */
-    public function stats(User $user): array
+    public function stats(User $user, bool $withCrm = true): array
     {
-        $customers = $user->can('customers.view');
-        $projects = $user->can('projects.view');
+        $customers = $withCrm && $user->can('customers.view');
+        $projects = $withCrm && $user->can('projects.view');
 
         $projectsByStatus = ! $projects ? collect() : Project::query()
             ->selectRaw('status, count(*) as total')
@@ -49,6 +56,8 @@ class DashboardService
                 ->whereNotIn('status', [ProjectStatus::Completed, ProjectStatus::Cancelled])
                 ->count(),
             'users_total' => $user->can('users.view') ? User::query()->count() : null,
+            // Today's orders and fulfilment queue (Phase 5); null without orders.view.
+            'commerce' => $user->can('orders.view') ? $this->sales->today() : null,
         ];
     }
 
@@ -79,9 +88,9 @@ class DashboardService
      * Projects closest to their deadline, for the dashboard side panel. Empty for
      * users who may not see projects.
      */
-    public function upcomingDeadlines(User $user, int $limit = 5)
+    public function upcomingDeadlines(User $user, int $limit = 5, bool $withCrm = true)
     {
-        if (! $user->can('projects.view')) {
+        if (! $withCrm || ! $user->can('projects.view')) {
             return collect();
         }
 

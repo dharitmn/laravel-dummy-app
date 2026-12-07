@@ -79,8 +79,8 @@ rate limiter (the `api` middleware group only substitutes route bindings).
 | POST | /auth/forgot-password | auth.forgot-password | sends a staff reset link |
 | POST | /auth/logout | auth.logout | revokes the current token |
 | GET | /auth/me | auth.me | current user with roles and permissions |
-| GET | /dashboard | dashboard | `dashboard.view`. Returns `stats`, `recent_activity`, `upcoming_deadlines`. CRM numbers in `stats` are `null`, `projects_by_status` is empty and `upcoming_deadlines` is `[]` for users without `customers.view` / `projects.view` (since Phase 2) |
-| GET, POST | /customers | customers.index / store | CRM. `customers.view` / `customers.create`. Query: search, status, per_page |
+| GET | /dashboard | dashboard | `dashboard.view`. Returns `stats`, `recent_activity`, `upcoming_deadlines`. CRM numbers in `stats` are `null`, `projects_by_status` is empty and `upcoming_deadlines` is `[]` for users without `customers.view` / `projects.view` (since Phase 2), or for everyone when `crm.api_enabled` is false (Phase 5). `stats.commerce` (Phase 5) is `orders_today`, `sales_today`, `to_fulfil`, `awaiting_payment`, `failed_refunds` for users with `orders.view`, otherwise `null` |
+| GET, POST | /customers | customers.index / store | CRM. `customers.view` / `customers.create`. Query: search, status, per_page. 404 when `crm.api_enabled` is false (all CRM routes) |
 | GET, PUT/PATCH, DELETE | /customers/{uuid} | customers.show / update / destroy | CRM. `customers.*`. Soft delete |
 | GET, POST | /projects | projects.index / store | CRM. `projects.view` / `projects.create`. Query: search, status, priority, customer, mine |
 | GET, PUT/PATCH, DELETE | /projects/{uuid} | projects.show / update / destroy | CRM. Staff may update only assigned projects |
@@ -91,10 +91,12 @@ rate limiter (the `api` middleware group only substitutes route bindings).
 | DELETE | /notifications/{id} | notifications.destroy | |
 | GET | /orders | orders.index | `orders.view`. Paginated `StaffOrderResource`. Query below |
 | GET | /orders/{uuid} | orders.show | `orders.view` |
+| GET | /orders/{uuid}/invoice | orders.invoice | `orders.view`. The order's GST invoice (Phase 5); 404 "This order has no invoice yet. It is issued when the order ships." |
 | POST | /orders/{uuid}/status | orders.status | `orders.update`; `orders.cancel` when the target is `cancelled`; also `refunds.create` when the target is `returned` and the order has an online payment |
 | POST | /orders/{uuid}/cancel | orders.cancel | `orders.cancel` |
 | POST | /orders/{uuid}/return | orders.return | `orders.update`, plus `refunds.create` unless `refund` is false |
 | POST | /orders/{uuid}/refunds | orders.refunds.store | `refunds.create`. Needs an `Idempotency-Key` header |
+| GET | /reports/sales | reports.sales | `reports.view`. Sales and GST report (Phase 5), see below |
 | GET | /permissions | permissions.index | `roles.view` |
 | GET, POST | /roles | roles.index / store | `roles.*` |
 | GET, PUT/PATCH, DELETE | /roles/{role} | roles.show / update / destroy | `super-admin` and `admin` roles cannot be changed or deleted |
@@ -103,14 +105,14 @@ rate limiter (the `api` middleware group only substitutes route bindings).
 | POST | /profile | profile.update | own staff profile (multipart avatar) |
 | PUT | /profile/password | profile.password | |
 | POST | /profile/fcm-token | profile.fcm-token | stores device push token |
-| GET, PUT | /settings | settings.index / update | `settings.view` / `settings.update`. Store, tax and payment keys are validated (GSTIN format, state code, non-negative numbers); `inventory.low_stock_threshold` must be a whole number from 0 (Phase 3) |
+| GET, PUT | /settings | settings.index / update | `settings.view` / `settings.update`. Store, tax and payment keys are validated (GSTIN format, state code, non-negative numbers); `inventory.low_stock_threshold` must be a whole number from 0 (Phase 3); `store.address` max 500, `invoice.prefix` 1–4 capital letters or digits (uppercased first), `tax.shipping_sac_code` 4–8 digits (Phase 5) |
 
 ### Staff orders (Phase 4, `StaffOrderController`)
 
 Every order endpoint answers with `StaffOrderResource`: the shopper's `OrderResource`
 (see Part 2) plus `payment_gateway` (stored gateway name or `cod`), `customer`
 (`id`, `name`, `email`, `phone`), `next_statuses` (from `OrderStatus::staffTransitions()`),
-`cancellation_reason`, `cancelled_at`, `paid_at`, `shipment` (`carrier`,
+`cancellation_reason`, `cancelled_at`, `paid_at`, `invoice_number` (also on the shopper resource, detail only), `shipment` (`carrier`,
 `tracking_number`, `tracking_url`, `shipped_at`, `delivered_at`, or null), `payments`
 (`id`, `gateway`, `gateway_payment_id`, `amount`, `status`, `method`, `error`,
 `captured_at`), `refunds` (`id`, `amount`, `reason`, `status`, `error`, `processed_at`)
@@ -124,10 +126,56 @@ are absent there.
 | POST /orders/{uuid}/status | `status` required, any `OrderStatus` except `pending_payment` and `payment_failed`; `note` (max 255); `carrier` (max 60), `tracking_number` (max 100), `tracking_url` (https URL, max 255) | Moves along `staffTransitions()`. `shipped` creates or updates the shipment; `delivered` sets `delivered_at` and records cash on delivery as paid; `cancelled` and `returned` run the cancel and return flows below. Message "Order {number} is now {label}." |
 | POST /orders/{uuid}/cancel | `reason` required (max 255) | Allowed until the order ships. Releases reserved stock or restocks sold stock, gives the coupon use back, voids a pending payment and refunds captured online payments in full. Message "Order {number} cancelled." |
 | POST /orders/{uuid}/return | `note` (max 255), `restock` (boolean, default true), `refund` (boolean, default true) | For shipped, out-for-delivery or delivered orders. Message "Order {number} marked returned." |
-| POST /orders/{uuid}/refunds | header `Idempotency-Key` (8–100 chars, sent as `idempotency_key` in errors); `amount` (decimal, 2 places, min 0.01), `reason` required (max 255), `payment_id` (payment UUID, optional; default the oldest captured online payment) | **201**, message "Refund processed." or "Refund started." The same key returns the first refund. Over-refunding or an order without a refundable online payment is a 422 business rule error |
+| POST /orders/{uuid}/refunds | header `Idempotency-Key` (8–100 chars, sent as `idempotency_key` in errors; a body `idempotency_key` is used when there is no header, which is how the admin form sends it; the stored key is a hash of the order and the client key, so the same key on another order is a new refund); `amount` (decimal, 2 places, min 0.01), `reason` required (max 255), `payment_id` (payment UUID, optional; default the oldest captured online payment) | **201**, message "Refund processed." or "Refund started." The same key returns the first refund. Over-refunding or an order without a refundable online payment is a 422 business rule error |
 
 Wrong transitions answer 422 business rule errors such as "An order that is shipped
 cannot be cancelled."
+
+Moving an order to `shipped` issues its GST invoice in the same transaction (decision D8).
+The admin web screens (`/orders`) use the same form requests as these endpoints
+(`app/Modules/Order/Http/Requests`), so the rules and messages match.
+
+### GST invoices (Phase 5, decision D8)
+
+`GET /orders/{uuid}/invoice` (staff) and `GET /api/v1/orders/{id}/invoice` (shopper)
+return the same `InvoiceResource`:
+
+- `id` (UUID), `number` (`{invoice.prefix}-{FY}-{6-digit sequence}`, for example
+  `INV-2627-000001`; at most 16 characters), `issued_at`, `financial_year` (`2627` for
+  April 2026 to March 2027), `order_number`, `order_date`;
+- `seller` (`legal_name`, `gstin`, `address`, `state_code`, `state_name`: the store
+  settings when the invoice was issued) and `buyer` (`name`, `email`, `gstin`,
+  `billing_address`, `shipping_address`: from the order's address snapshots);
+- `supply_type` (`intra` or `inter`), `intra_state`, `place_of_supply` (`state_code`,
+  `state_name`), `prices_include_gst`, `reverse_charge` (always false), `currency`;
+- `lines`: `description`, `sku`, `hsn_sac`, `quantity`, `unit_price`, `discount`,
+  `taxable_value`, `gst_rate`, `cgst`, `sgst`, `igst`, `total`. Shipping is its own line
+  with the `tax.shipping_sac_code` setting as `hsn_sac`;
+- `totals`: `taxable_value`, `cgst`, `sgst`, `igst`, `tax`, `grand_total`;
+- `download_url`: a temporary signed link (30 minutes) to the printable HTML invoice at
+  `/invoices/{uuid}` that needs no sign-in (route `invoices.signed`, limiter `30,1`).
+
+Invoice numbers are never reused and never change. Cancelling or returning after shipping
+leaves the invoice as it is (credit notes are not built, `KNOWN_ISSUES.md` K35).
+
+### Sales and GST report (Phase 5, `GET /reports/sales`)
+
+Query `from`, `to` (`Y-m-d`, default the first of this month to today; `to` must not be
+before `from`; at most 366 days). Days are whole days in `shop.timezone`
+(`SHOP_TIMEZONE`, default `Asia/Kolkata`). Response `data`:
+
+- `from`, `to`, `timezone`;
+- `totals`: `orders`, `sales` (grand totals of orders placed in the period that were not
+  cancelled, failed or left unpaid), `refunds` (refunds processed in the period), `net`,
+  `average_order`;
+- `days`: one row per day, `date`, `orders`, `sales`, `refunds`, `net`;
+- `top_products`: up to 10 rows, `product_id`, `name`, `units`, `sales`, by units;
+- `gst`: invoices issued in the period, `invoices`, `taxable_value`, `cgst`, `sgst`,
+  `igst`, `invoice_total`, and `by_rate` rows (`label` such as `18% GST` or `Shipping`,
+  `taxable_value`, `cgst`, `sgst`, `igst`).
+
+The admin screen `/reports/sales` shows the same data and downloads two CSV files:
+`/reports/sales/daily.csv` and the GST invoice register `/reports/sales/invoices.csv`.
 
 ### Not in the staff API
 
@@ -140,9 +188,13 @@ cannot be cancelled."
   without `show` (`app/Modules/Shipping/routes/web.php`, session auth, `shipping_methods.*`
   permissions through `ShippingMethodPolicy`). Shoppers read active methods from
   `GET /api/v1/shipping-methods`.
-- **Coupons** have no admin screen or API yet (Phase 5); rows are created directly.
+- **Coupons, banners and shoppers** (Phase 5) are admin web screens only:
+  `/coupons`, `/banners` (`coupons.*`, `banners.*`) and the read-only
+  `/shoppers` (`shoppers.view`).
 
-Planned: **Phase 7** switches off the CRM endpoints with `crm.api_enabled=false` (D1).
+The CRM endpoints (`customers`, `projects`) answer 404 once `CRM_API_ENABLED=false`
+(middleware `crm:api`, decision D1). Back the data up first with `php artisan crm:backup`;
+see `NEXT_STEPS.md`.
 
 ## Part 2 — Shopper API
 
@@ -260,7 +312,7 @@ code and at least one active variant, are visible. Stock is the default warehous
 
 | Method | Path | Response `data` |
 | --- | --- | --- |
-| GET | /home | `categories` (top level, `children` always `[]`), `featured` and `new_arrivals` (up to 12 product cards each, newest published first) |
+| GET | /home | `categories` (top level, `children` always `[]`), `featured` and `new_arrivals` (up to 12 product cards each, newest published first), `banners` (same as GET /banners, Phase 5) |
 | GET | /categories | tree: `slug`, `name`, `description`, `children` (same shape) |
 | GET | /brands | active brands: `slug`, `name`, `logo_url` |
 | GET | /products | paginated product cards |
@@ -283,6 +335,14 @@ Product detail (`ProductDetailResource`) adds `description`, `tax` (`hsn_code`,
 (`attribute`, `values`) and `variants` (`id`, `sku`, `label`, `price`, `mrp`,
 `attributes` [`attribute`, `value`], `in_stock`, `max_quantity` = lower of stock and
 `shop.max_quantity_per_line`).
+
+#### Banners (Phase 5)
+
+**GET /banners** — public, limiter `catalog`. Up to 10 live banners (active, and inside
+their optional `starts_at`/`ends_at` window) by `position`: `id` (UUID), `title`,
+`subtitle`, `image_url`, `link_url` (an `https://` URL or a path in the app such as
+`/products?category=bottles`, or null), `position`. Banners are managed in the admin at
+`/banners`.
 
 #### Shipping methods
 
@@ -460,6 +520,7 @@ letters, digits, `.`, `-`, `:` or `_` (otherwise 422 validation error on
 | GET | /orders | `per_page` (1–50, default 15) | paginated, newest first; items only (no `addresses` or `timeline`) |
 | GET | /orders/{id} | | order with addresses and timeline |
 | POST | /orders/{id}/cancel | `reason` (max 255, default "Cancelled by the customer.") | "Order cancelled." or, when an online payment is refunded, "Order cancelled. Your refund has been started." |
+| GET | /orders/{id}/invoice | | the GST invoice (Phase 5, see Part 1 "GST invoices"); 404 until the order ships |
 
 The shopper may cancel while the order is `pending_payment`, `confirmed` or `processing`
 (`can_cancel`); later it is 422 "This order can no longer be cancelled. Contact us if you
@@ -470,7 +531,7 @@ refunds captured online payments in full.
 `fulfilment_status`, `payment_method` (`online` or `cod`), `currency`, money totals as in
 the quote plus `refunded_total`, `supply_type`, `shipping_method` (`code`, `name`),
 `coupon_code`, `can_cancel`, `payment_due_by` (end of the payment window, or null),
-`placed_at`, `items`, `addresses` (`shipping` and `billing` snapshots) and `timeline`
+`invoice_number` (detail only, null until the order ships; Phase 5), `placed_at`, `items`, `addresses` (`shipping` and `billing` snapshots) and `timeline`
 (`status`, `note`, `at`). Status values: `OrderStatus` (`pending_payment`, `confirmed`,
 `processing`, `packed`, `shipped`, `out_for_delivery`, `delivered`, `cancelled`,
 `payment_failed`, `returned`), `PaymentStatus` (`pending`, `paid`, `failed`,
@@ -618,7 +679,5 @@ as paid when staff mark it delivered.
 
 | Area | Endpoints | Auth | Phase |
 | --- | --- | --- | --- |
-| Banners | GET /banners | public | 5 (marketing); no table or route yet |
-| Product reviews | list and create | public / shopper | 5 |
-| GST invoices | download | shopper | 5 |
+| Product reviews | list and create | public / shopper | 6 (moved from Phase 5) |
 | Shopper notifications | list and mark read | shopper | not scheduled; order notifications are stored in `notifications`, but only the staff API reads that table |

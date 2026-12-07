@@ -10,6 +10,8 @@ use App\Modules\Catalog\Http\Resources\Storefront\BrandResource;
 use App\Modules\Catalog\Http\Resources\Storefront\ProductDetailResource;
 use App\Modules\Catalog\Http\Resources\Storefront\ProductSummaryResource;
 use App\Modules\Catalog\Services\StorefrontCatalogService;
+use App\Modules\Marketing\Http\Resources\BannerResource;
+use App\Modules\Marketing\Services\BannerService;
 use App\Modules\Shared\Concerns\ApiResponses;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -27,9 +29,10 @@ class StorefrontCatalogController extends Controller
     {
     }
 
-    public function home(): JsonResponse
+    public function home(BannerService $banners): JsonResponse
     {
         return $this->success([
+            'banners' => BannerResource::collection($banners->live())->resolve(),
             'categories' => collect($this->catalog->categoryTree())
                 ->map(fn (array $category) => [...$category, 'children' => []])
                 ->all(),

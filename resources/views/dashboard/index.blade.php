@@ -1,5 +1,36 @@
 <x-app-layout title="Dashboard">
     {{-- CRM widgets are shown only to users who may see customers or projects; their numbers are null otherwise. --}}
+    @if ($stats['commerce'] !== null)
+        @php($commerce = $stats['commerce'])
+        <div class="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-5">
+            <x-card>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Orders today</p>
+                <p class="mt-1 text-3xl font-semibold text-gray-900 dark:text-gray-100">{{ $commerce['orders_today'] }}</p>
+            </x-card>
+            <x-card>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Sales today</p>
+                <p class="mt-1 text-3xl font-semibold text-gray-900 dark:text-gray-100">{{ \App\Modules\Shared\Support\Money::format($commerce['sales_today']) }}</p>
+            </x-card>
+            <a href="{{ route('orders.index', ['status' => 'confirmed']) }}" class="group">
+                <x-card>
+                    <p class="text-sm text-gray-500 group-hover:text-indigo-600 dark:text-gray-400">To fulfil</p>
+                    <p class="mt-1 text-3xl font-semibold text-indigo-600 dark:text-indigo-400">{{ $commerce['to_fulfil'] }}</p>
+                </x-card>
+            </a>
+            <a href="{{ route('orders.index', ['status' => 'pending_payment']) }}" class="group">
+                <x-card>
+                    <p class="text-sm text-gray-500 group-hover:text-indigo-600 dark:text-gray-400">Awaiting payment</p>
+                    <p class="mt-1 text-3xl font-semibold text-yellow-600 dark:text-yellow-400">{{ $commerce['awaiting_payment'] }}</p>
+                </x-card>
+            </a>
+            <x-card>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Failed refunds</p>
+                <p class="mt-1 text-3xl font-semibold {{ $commerce['failed_refunds'] > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100' }}">{{ $commerce['failed_refunds'] }}</p>
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">orders not yet paid back</p>
+            </x-card>
+        </div>
+    @endif
+
     @can('products.view')
         <x-card class="mb-6" title="Catalog">
             <p class="text-sm text-gray-600 dark:text-gray-400">Manage products, categories, brands, attributes and HSN codes from the Catalog menu.</p>

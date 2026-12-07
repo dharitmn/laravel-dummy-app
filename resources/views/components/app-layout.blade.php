@@ -82,6 +82,24 @@
                 @endcan
             </x-nav-group>
             <x-nav-group title="Sales">
+                @can('orders.view')
+                    <x-nav-link :href="route('orders.index')" :active="request()->routeIs('orders.*')">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007zM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>
+                        Orders
+                    </x-nav-link>
+                @endcan
+                @can('shoppers.view')
+                    <x-nav-link :href="route('shoppers.index')" :active="request()->routeIs('shoppers.*')">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" /></svg>
+                        Shoppers
+                    </x-nav-link>
+                @endcan
+                @can('reports.view')
+                    <x-nav-link :href="route('reports.sales')" :active="request()->routeIs('reports.*')">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>
+                        Sales report
+                    </x-nav-link>
+                @endcan
                 @can('shipping_methods.view')
                     <x-nav-link :href="route('shipping-methods.index')" :active="request()->routeIs('shipping-methods.*')">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" /></svg>
@@ -89,7 +107,22 @@
                     </x-nav-link>
                 @endcan
             </x-nav-group>
-            {{-- CRM links stay until the CRM web retirement in Phase 5 (decision D1). --}}
+            <x-nav-group title="Marketing">
+                @can('coupons.view')
+                    <x-nav-link :href="route('coupons.index')" :active="request()->routeIs('coupons.*')">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-5.25h5.25M7.5 15h3M3.375 5.25c-.621 0-1.125.504-1.125 1.125v3.026a2.999 2.999 0 010 5.198v3.026c0 .621.504 1.125 1.125 1.125h17.25c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 010-5.198V6.375c0-.621-.504-1.125-1.125-1.125H3.375z" /></svg>
+                        Coupons
+                    </x-nav-link>
+                @endcan
+                @can('banners.view')
+                    <x-nav-link :href="route('banners.index')" :active="request()->routeIs('banners.*')">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>
+                        Banners
+                    </x-nav-link>
+                @endcan
+            </x-nav-group>
+            {{-- Hidden once the CRM web pages are retired (crm.web_enabled, decision D1). --}}
+            @if (config('crm.web_enabled'))
             <x-nav-group title="CRM">
                 @can('customers.view')
                     <x-nav-link :href="route('customers.index')" :active="request()->routeIs('customers.*')">
@@ -104,6 +137,7 @@
                     </x-nav-link>
                 @endcan
             </x-nav-group>
+            @endif
             <x-nav-group title="System">
                 @can('users.view')
                     <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">

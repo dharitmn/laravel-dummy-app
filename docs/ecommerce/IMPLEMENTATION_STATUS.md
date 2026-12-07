@@ -2,24 +2,24 @@
 
 Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blocked.
 Only tick an item when the code exists, tests pass and the docs describe it.
-Decision references (D1–D7, A1–A15) point to `DECISIONS.md`.
+Decision references (D1–D8, A1–A20) point to `DECISIONS.md`.
 
-Last updated: 2026-12-07 (Phase 4 merged into `master` through pull request #4; its review
-fixes and documentation are on `feature/ecommerce-phase-4-wrapup`, awaiting merge).
+Last updated: 2026-12-07 (Phase 5 complete on `feature/ecommerce-phase-5`, awaiting the
+owner's review and merge; Phase 4 and its wrap-up are merged).
 
 ## Test suites
 
 | Suite | Command | Status 2026-12-07 |
 | --- | --- | --- |
-| Main (SQLite in memory) | `php artisan test` | 287 passed (wrap-up branch) |
-| MySQL (database `dummy_testing`) | `composer test-mysql` | 12 passed |
+| Main (SQLite in memory) | `php artisan test` | 330 passed (Phase 5 branch) |
+| MySQL (database `dummy_testing`) | `composer test-mysql` | 13 passed |
 
 ## Existing functionality (pre-transformation, working)
 
 - [x] Staff web login, logout, password reset, email verification
 - [x] Dashboard with CRM statistics, recent activity, upcoming deadlines
-- [x] CRM customers: list, search, status filter, create, edit, soft delete (to be retired, D1)
-- [x] CRM projects: list, filters, create, edit, delete, assignee notification (to be retired, D1)
+- [x] CRM customers: list, search, status filter, create, edit, soft delete (retirement switch built in Phase 5, D1)
+- [x] CRM projects: list, filters, create, edit, delete, assignee notification (retirement switch built in Phase 5, D1)
 - [x] Staff users and roles management, permission matrix
 - [x] Notifications (database + mail), header bell
 - [x] Settings (typed key/value)
@@ -190,23 +190,66 @@ Rules in decisions A16 (orders), A17 (payments), A18 (pricing and GST) and A19 (
       webhook in production, verify message for late payments), with regression tests in
       `ApiEdgeCasesTest`, plus all Phase 4 documentation — branch
       `feature/ecommerce-phase-4-wrapup`
-- [ ] Owner merges `feature/ecommerce-phase-4-wrapup`
+- [x] Owner merged `feature/ecommerce-phase-4-wrapup` (pull request #5, merge commit `a18b7f8`)
 
 Not in Phase 4 (by plan or recorded as known issues): the `/banners` endpoint and coupon
 admin screens (K30, Phase 5); order, payment and refund admin screens (K33, Phase 5); GST
 tax invoices (Phase 5); Razorpay test-mode run with real test keys (K31); partial returns,
 split shipments and cash refunds (K29).
 
-## Phase 5 — Admin sales operations and dashboard
+## Phase 5 — Admin sales operations and dashboard  `[x] complete 2026-12-07, awaiting merge`
 
-- [ ] Orders, payments, refunds, shipments, shopper customers, reviews
-- [ ] Marketing: coupons, discounts, banners, featured products
-- [ ] GST tax invoices with sequential numbering (format to confirm with the owner)
-- [ ] Commerce dashboard: revenue, orders, top products, low stock, charts
-- [ ] Reports and activity logs
-- [ ] CRM web retirement (D1): back up CRM tables, add `crm.web_enabled` flag, hide CRM
-      navigation and dashboard widgets, verify, document the rollback
-- [ ] Tests: admin permission checks, CRM flag on and off
+Branch: `feature/ecommerce-phase-5`, from `master` after the Phase 4 wrap-up merge.
+Rules in decisions D8 (invoices, owner) and A20 (admin sales operations).
+
+- [x] 5.1 Orders admin: list with search and filters (Livewire), order page with items,
+      GST totals, payments, refunds, shipment, history; status changes, cancel, return
+      and partial refunds through the same form requests and services as the staff API;
+      Phase 5 permissions (`shoppers.view`, `coupons.*`, `banners.*`, `reports.view`,
+      additive grant `500001`); settings `store.address`, `invoice.prefix`,
+      `tax.shipping_sac_code` (`500002`); `shop.timezone` — `6bc0770`
+- [x] 5.2 Shoppers admin, read only: list with order counts, shopper page with addresses
+      and orders — `3d3c310`
+- [x] 5.3 Coupon admin screens (create, edit, deactivate; a used coupon cannot be deleted)
+      — resolves K30 — `466683e`
+- [x] 5.4 Banners: table `banners`, admin screens with image upload and date window,
+      public `GET /api/v1/banners`, `banners` in `GET /api/v1/home` — `46eecd2`
+- [x] 5.5 GST invoices (D8): `invoices` and `invoice_sequences`, number
+      `INV-2627-000001` per financial year, issued in the same transaction as the move to
+      Shipped, printable invoice for staff and a signed 30-minute link for shoppers,
+      invoice endpoints in both APIs, `invoice_number` on orders,
+      `invoices:issue-missing` — `91ad69e`
+- [x] 5.6 Commerce dashboard cards (orders and sales today, to fulfil, awaiting payment,
+      failed refunds) and the sales and GST report (`/reports/sales`, daily CSV, GST
+      invoice register CSV, `GET /api/v1/admin/reports/sales`) — `98ec0c3`
+- [x] 5.7 CRM web retirement switch (D1): `CRM_WEB_ENABLED` and `CRM_API_ENABLED`, `crm`
+      middleware, CRM navigation and dashboard numbers hidden when off,
+      `crm:backup` / `crm:restore`, rollback documented in `NEXT_STEPS.md` — `27abdde`
+- [x] 5.8 Business rule refusals are no longer written to the error log — resolves K34 —
+      `66af49f`
+- [x] 5.9 Top products in the sales report; the invoice endpoints keep their "no invoice
+      yet" 404 message; role tests updated to the Phase 5 grants; Phase 5 documentation (D8,
+      A20, K35–K40, API, schema, architecture) — this commit
+- [x] Tests: order admin (web), shoppers, coupons, banners, invoices (numbering,
+      idempotency, shipping line, signed link, both APIs), report (India days, refunds,
+      GST by rate, CSV, permissions), CRM switch on and off with backup and restore,
+      business rule logging (main suite 287 → 330); MySQL suite 12 → 13
+      (issuing an invoice waits for the sequence row lock, writes nothing on timeout,
+      then numbers continue without a gap; Phase 5 tables)
+- [x] Migrations applied to the local dev database `dummy`; smoke-tested over HTTP on
+      `dummy.test` (34 checks: banners, checkout, shipping issues the invoice, invoice
+      endpoints and signed link, report, dashboard, every new admin screen and CSV,
+      `crm:backup`), then every test row removed; CRM data unchanged (2 users, 26 customers,
+      38 projects)
+- [ ] Owner review and merge into `master`
+- [ ] Owner switches the CRM web portal off in production (`NEXT_STEPS.md`, after
+      `crm:backup`)
+
+Moved out of Phase 5 (not built, nothing marked done): product reviews (Phase 6, with the
+storefront that shows them); dashboard charts (the report has a by-day table); an activity
+log screen (`activity.view` exists, no screen yet); discounts other than coupons (sale
+prices are the variant `price` against `mrp`); credit notes for returns after an invoice
+(K35). Featured products already exist (Phase 2 `is_featured`, Phase 4 `featured` filter).
 
 ## Phase 6 — Storefront website
 

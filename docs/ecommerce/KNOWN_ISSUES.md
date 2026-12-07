@@ -7,7 +7,10 @@ reused.
 Resolved and removed so far: **K3** (default admin user created on phones, fixed in
 Phase 1.8), **K13** (no MySQL test connection, fixed in Phase 1.9), **K19** (role seeder
 reset seeded roles; decided by D7 and fixed in Phase 2), **K18** (shopper password reset
-not wired; built in Phase 4.1 with its own notification and `shop.password_reset_url`).
+not wired; built in Phase 4.1 with its own notification and `shop.password_reset_url`),
+**K30** (no coupon or banner admin screens; built in Phase 5.3 and 5.4), **K33** (no order
+admin screen; built in Phase 5.1), **K34** (rule refusals logged as errors; fixed in Phase
+5.8).
 
 ## Security
 
@@ -159,11 +162,6 @@ exchanges and split shipments are not supported. Cash collected on delivery is r
 outside the system: the order is marked returned and the payment stays recorded as
 captured. Fix with the returns workflow (Phase 5 or later, owner to decide).
 
-**K30. Coupons and banners have no admin screens yet.**
-Coupons work at checkout but can only be created in the database (`Coupon` model or
-factory). The planned `/banners` endpoint is not built. Both come with the Phase 5 marketing
-screens.
-
 **K31. Razorpay is tested only against a faked API.**
 `RazorpayGateway` follows Razorpay's documented API (orders, payments, refunds, signatures,
 webhooks) and is tested with `Http::fake()`. It has not yet run against Razorpay's test
@@ -176,19 +174,42 @@ webhook URL must be public HTTPS.
 
 **K32. A failed automatic refund needs a staff retry.**
 When the gateway refuses or cannot be reached during a cancellation or return, the refund
-is stored as `failed` and a note is added to the order history. Staff retry with
-`POST /api/v1/admin/orders/{id}/refunds`. There is no admin screen or alert for failed
-refunds until Phase 5. Automatic refunds of orphan payments (A17) retry on their own when
-the webhook is redelivered.
+is stored as `failed` and a note is added to the order history. Since Phase 5 the order page
+shows a red notice and the failed refund with its error, and the dashboard counts orders
+with a failed refund; staff retry with the refund form (or
+`POST /api/v1/admin/orders/{id}/refunds`). Nobody is notified by email yet. Automatic
+refunds of orphan payments (A17) retry on their own when the webhook is redelivered.
 
-**K33. Orders have no admin web screen yet.**
-Staff manage orders through the staff API (`/api/v1/admin/orders`). The order, payment and
-refund screens are Phase 5.
+## Admin sales operations (Phase 5)
 
-**K34. Refused business rules are logged as errors.**
-Every `BusinessRuleViolation` (for example "This order can no longer be cancelled", or a
-refused stock removal) is written to `laravel.log` at ERROR level with a stack trace, even
-though the user simply gets a 422 message. This hides real errors in the log. Fix: stop
-reporting these exceptions in `bootstrap/app.php` (`dontReport`), keeping the gateway and
-refund failures that are logged on purpose. Small change; do it with the Phase 8 logging
-work or earlier.
+**K35. No credit notes.**
+An invoice is issued when an order ships (D8). If the order is later returned, the invoice
+stays and no credit note is issued; the GST section of the sales report counts invoices
+only and does not net off returns. Until credit notes are built, the accountant raises them
+outside the system for returned orders (the order list filtered by "Returned").
+
+**K36. Reports add up orders in PHP.**
+The sales report reads the period's orders and refunds and groups them by day in PHP, so
+days follow `shop.timezone` on both MySQL and SQLite. That is quick for thousands of orders
+a month. With much larger volumes, add daily summary tables (Phase 8 query work).
+
+**K37. The `app.timezone` setting does nothing.**
+The old CRM settings page has an `app.timezone` value (UTC) that no code reads. The store's
+time zone for invoices, reports and admin dates is `SHOP_TIMEZONE` in `.env`
+(`config/shop.php`, default `Asia/Kolkata`). Remove or wire the setting in a later clean-up.
+
+**K38. Shoppers cannot be blocked from the admin.**
+The shopper screens are read-only. Deactivating a shopper (`is_active`) still needs the
+database. Add an action with its own permission if support needs it.
+
+**K39. Invoices for orders shipped before Phase 5.**
+Orders that shipped before the Phase 5 migrations have no invoice. Run
+`php artisan invoices:issue-missing` once after deploying; it numbers them in shipping order
+and dates them the day it runs.
+
+**K40. Local signed links work over https only.**
+In the `local` environment `AppServiceProvider` forces `https` URLs (for tunnels such as
+ngrok or Cloudflare). The invoice `download_url` is therefore signed for
+`https://dummy.test/...`; opening the same path over `http` fails the signature check with
+403. Open the link exactly as the API returns it. Production is not affected when
+`APP_URL` and the served scheme match.

@@ -104,12 +104,31 @@ class RolePermissionSeeder extends Seeder
         'support' => ['orders.view'],
     ];
 
+    /** Phase 5: admin sales operations (shoppers, coupons, banners, reports). */
+    public const SALES_ADMIN_PERMISSIONS = [
+        'shoppers' => ['view'],
+        'coupons' => ['view', 'create', 'update', 'delete'],
+        'banners' => ['view', 'create', 'update', 'delete'],
+        'reports' => ['view'],
+    ];
+
+    /**
+     * Order staff look shoppers up; marketing runs coupons and banners. Sales and GST
+     * reports stay with admins (decision A20).
+     */
+    public const SALES_ADMIN_ROLE_PERMISSIONS = [
+        'order-manager' => ['shoppers.view'],
+        'support' => ['shoppers.view'],
+        'marketing' => ['coupons.view', 'coupons.create', 'coupons.update', 'coupons.delete', 'banners.view', 'banners.create', 'banners.update', 'banners.delete'],
+    ];
+
     public function run(): void
     {
         $this->grant(self::CORE_PERMISSIONS, self::CORE_ROLE_PERMISSIONS);
         $this->grant(self::CATALOG_PERMISSIONS, self::CATALOG_ROLE_PERMISSIONS);
         $this->grant(self::INVENTORY_PERMISSIONS, self::INVENTORY_ROLE_PERMISSIONS);
         $this->grant(self::COMMERCE_PERMISSIONS, self::COMMERCE_ROLE_PERMISSIONS);
+        $this->grant(self::SALES_ADMIN_PERMISSIONS, self::SALES_ADMIN_ROLE_PERMISSIONS);
     }
 
     /**

@@ -14,7 +14,7 @@ Rules for every migration:
 - Public identifiers use UUIDs; internal foreign keys use `id`.
 - No new foreign key may point at the CRM tables `customers` or `projects` (D1).
 
-## Part 1 — Existing tables (verified 2026-12-07, including Phase 4)
+## Part 1 — Existing tables (verified 2026-12-07, including Phase 5)
 
 ### Domain tables
 
@@ -537,6 +537,60 @@ orders (`reservation`, `release`, `sale`, `cancellation`, `return`) use the Orde
 `reference`. Activity logging on ShippingMethod (log name `shipping`) and Coupon (log name
 `marketing`).
 
+### Sales admin tables (Phase 5, migrations `2026_12_07_500001`–`500004`)
+
+`500001` grants the Phase 5 permissions and `500002` adds the invoice settings (see Seed
+data). `500003` and `500004` create these tables. All three tables are new; no existing
+table changed.
+
+**banners** — home-screen banners for the storefront and the app
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique |
+| title | string(120) | |
+| subtitle | string | nullable |
+| image_path | string | on the `catalog.image_disk` disk |
+| link_url | string | nullable; an `https://` URL or a path inside the store |
+| position | unsigned int | default 0; lower first |
+| is_active | boolean | default true; index (`is_active`, `position`) |
+| starts_at, ends_at | timestamp | nullable; live only inside the window |
+| timestamps | | |
+
+**invoice_sequences** — last invoice number per financial year (D8)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| financial_year | char(4) | unique; `2627` = 1 April 2026 to 31 March 2027 |
+| last_number | unsigned int | default 0; row locked (`lockForUpdate`) while a number is taken |
+| timestamps | | |
+
+**invoices** — one GST tax invoice per order, issued when the order ships (D8)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique; public id |
+| order_id | FK orders | unique, restrict on delete |
+| number | string(16) | unique; `{invoice.prefix}-{financial_year}-{sequence, 6 digits}` |
+| financial_year | char(4) | unique (`financial_year`, `sequence`) |
+| sequence | unsigned int | |
+| issued_at | timestamp | indexed; the report and register use it |
+| seller | json | `legal_name`, `gstin`, `address`, `state_code`, `state_name` when issued |
+| buyer | json | `name`, `email`, `gstin`, `billing_address`, `shipping_address` |
+| supply_type | string(10) | `intra` or `inter` |
+| place_of_supply_state_code | char(2) | |
+| currency | char(3) | |
+| taxable_total, cgst_total, sgst_total, igst_total, tax_total, grand_total | decimal(12,2) | copied from the order |
+| timestamps | | |
+
+Invoice lines are not stored: they are read from `order_items` and the order's shipping
+totals, which never change after the order is placed. Relationships: Order hasOne Invoice
+(`invoice`); Invoice belongsTo Order and uses `uuid` as its route key. Activity logging on
+Banner (log name `marketing`).
+
 ### Framework and package tables
 
 `password_reset_tokens` (staff), `sessions`, `cache`, `cache_locks`, `jobs`,
@@ -573,12 +627,18 @@ orders (`reservation`, `release`, `sale`, `cancellation`, `return`) use the Orde
   `shipping_methods.view`) and support (`orders.view`). Grants are additive (D7):
   `grant()` never revokes. Migration `2026_12_07_100002` applied the Phase 1 roles;
   `2026_12_07_200005` grants only the catalog permissions, `2026_12_07_300005` only the
-  inventory permissions and `2026_12_07_400005` only the commerce permissions.
+  inventory permissions and `2026_12_07_400005` only the commerce permissions. Phase 5
+  adds `shoppers.view`, `coupons.*`, `banners.*` and `reports.view`
+  (`SALES_ADMIN_PERMISSIONS`), granted to super-admin and admin (all), order-manager and
+  support (`shoppers.view`) and marketing (`coupons.*`, `banners.*`); migration
+  `2026_12_07_500001` grants only these.
 - Settings: migration `2026_12_07_300004` adds `inventory.low_stock_threshold` (integer,
   default 5) through `SettingsSeeder`, without overwriting existing values. Phase 4 adds
   no settings; it reads `store.state_code`, `tax.*` and `payments.*` (Phase 1). Values that
   admins do not edit (payment window, guest cart days, gateway driver, order number
-  prefix) are in `config/shop.php`.
+  prefix, shop time zone) are in `config/shop.php`. Migration `2026_12_07_500002`
+  (Phase 5) adds `store.address` (empty), `invoice.prefix` (`INV`, group `invoice`) and
+  `tax.shipping_sac_code` (empty) the same way.
 
 ## Part 2 — Proposed schema for later phases (not built yet)
 
@@ -588,6 +648,9 @@ columns and constraints; every table also has `id` and timestamps.
 ### Built already
 
 - Shopper accounts — Phase 1; catalog — Phase 2; inventory — Phase 3. See Part 1.
+- Banners, invoices and invoice sequences — Phase 5. See Part 1, "Sales admin tables".
+  The proposed `tax_invoices` table was built as `invoices`, with seller and buyer
+  snapshots and a per-year sequence table.
 - Shopper addresses, carts, wishlists, shipping methods, coupons, orders, payments,
   refunds, webhook ledger and shipments — Phase 4. See Part 1, "Commerce tables". Phase 4
   differs from the earlier proposal in these ways: carts store a token hash
@@ -596,20 +659,17 @@ columns and constraints; every table also has `id` and timestamps.
   own `idempotency_key`; `shipments` has no `status` or `shipping_method_id` (the order
   status and `orders.shipping_method_*` carry them) and is limited to one per order.
 
-### Invoicing [Phase 5] (D6)
+### Credit notes [not scheduled] (K35)
 
 | Table | Key columns and constraints |
 | --- | --- |
-| tax_invoices | order_id unique, invoice_number unique, financial_year, issued_at (numbering format to confirm) |
+| credit_notes | invoice_id FK, number unique (own series), financial_year, issued_at, reason, totals; one per refund or return after an invoice |
 
-### Marketing and reviews [Phase 5]
+### Reviews [Phase 6]
 
 | Table | Key columns and constraints |
 | --- | --- |
-| banners | title, image_path, link, position, starts_at, ends_at, is_active |
 | product_reviews | product_id, shopper_account_id, order_item_id nullable, rating tinyint, title, body, status (pending, approved, rejected); unique (product_id, shopper_account_id) |
-
-Coupons themselves were built in Phase 4; Phase 5 adds their admin screen.
 
 ### Notifications
 

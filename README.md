@@ -207,11 +207,12 @@ gradlew.bat assembleDebug --no-daemon --stacktrace
 1. Server: PHP 8.3+ (with `pdo_mysql`, `intl`, `gd`), MySQL 8, nginx/Apache, Node 20+ for the asset build.
 2. `composer install --no-dev --optimize-autoloader`
 3. `npm ci && npm run build`
-4. Production `.env`: `APP_ENV=production`, `APP_DEBUG=false`, real `MAIL_*`, `STRIPE_*`; consider `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`.
+4. Production `.env`: `APP_ENV=production`, `APP_DEBUG=false`, real `MAIL_*`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `SHOP_PAYMENT_GATEWAY=razorpay`; `SHOP_TIMEZONE` if the store is not on India time; `CRM_WEB_ENABLED` / `CRM_API_ENABLED` (see `docs/ecommerce/NEXT_STEPS.md` before turning either off); consider `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`.
 5. `php artisan migrate --force && php artisan storage:link`
 6. `php artisan config:cache route:cache view:cache event:cache` (run each)
 7. Run `php artisan queue:work` under a supervisor; add `php artisan schedule:run` to cron.
-8. Serve `public/` only; HTTPS required so Sanctum/session cookies stay secure.
+8. Once, after the first Phase 5 deploy: `php artisan invoices:issue-missing` (GST invoices for orders shipped before invoices existed). Fill in the store address, GSTIN, state and invoice settings under Settings before shipping orders.
+9. Serve `public/` only; HTTPS required so Sanctum/session cookies stay secure.
 
 ## Security highlights
 

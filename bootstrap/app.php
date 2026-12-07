@@ -41,9 +41,15 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'mobile.auth' => \App\Modules\Mobile\Http\Middleware\EnsureMobileAuthenticated::class,
             'audience' => \App\Modules\Shared\Http\Middleware\EnsureTokenAudience::class,
+            'crm' => \App\Modules\Shared\Http\Middleware\EnsureCrmEnabled::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A refused business rule is a normal answer (422 or an error toast), not a
+        // failure: keep it out of the error log (K34). Gateway and refund failures are
+        // still logged where they happen.
+        $exceptions->dontReport(\App\Modules\Shared\Exceptions\BusinessRuleViolation::class);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

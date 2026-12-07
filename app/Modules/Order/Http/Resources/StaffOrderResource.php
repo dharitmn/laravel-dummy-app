@@ -37,6 +37,7 @@ class StaffOrderResource extends OrderResource
             'cancellation_reason' => $this->cancellation_reason,
             'cancelled_at' => $this->cancelled_at?->toIso8601String(),
             'paid_at' => $this->paid_at?->toIso8601String(),
+            'invoice_number' => $this->whenLoaded('invoice', fn () => $this->invoice?->number),
             'shipment' => $this->whenLoaded('shipment', fn () => $this->shipment?->only(['carrier', 'tracking_number', 'tracking_url']) + [
                 'shipped_at' => $this->shipment?->shipped_at?->toIso8601String(),
                 'delivered_at' => $this->shipment?->delivered_at?->toIso8601String(),

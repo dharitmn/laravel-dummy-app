@@ -46,16 +46,18 @@ class StaffRolesTest extends TestCase
         $this->assertSame($all, Role::findByName('admin')->permissions()->count());
     }
 
-    public function test_commerce_roles_without_a_built_phase_have_dashboard_access_only(): void
+    public function test_marketing_runs_coupons_and_banners_only(): void
     {
         $this->seedRoles();
 
         // product-manager gained the catalog permissions in Phase 2 (CatalogPermissionsTest),
         // inventory-manager the inventory permissions in Phase 3 (InventoryPermissionsTest),
-        // order-manager and support the commerce permissions in Phase 4 (ShippingMethodAdminTest).
-        foreach (['marketing'] as $name) {
-            $this->assertSame(['dashboard.view'], Role::findByName($name)->permissions->pluck('name')->all());
-        }
+        // order-manager and support the commerce permissions in Phase 4 (ShippingMethodAdminTest)
+        // and marketing the coupon and banner permissions in Phase 5 (decision A20).
+        $this->assertEqualsCanonicalizing(
+            ['dashboard.view', 'coupons.view', 'coupons.create', 'coupons.update', 'coupons.delete', 'banners.view', 'banners.create', 'banners.update', 'banners.delete'],
+            Role::findByName('marketing')->permissions->pluck('name')->all(),
+        );
     }
 
     public function test_an_admin_cannot_grant_the_super_admin_role(): void

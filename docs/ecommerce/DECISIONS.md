@@ -445,3 +445,60 @@ Refines D6.
   cart (quantities added, capped) and is deleted.
 - A staff token cannot use the cart (403); an invalid bearer token is refused rather than
   treated as a guest.
+
+### D8. GST invoice numbering and timing — Approved 2026-12-07 (owner, Phase 5)
+
+**Owner direction:** invoice numbers look like `INV-2627-000001`: a prefix, the financial
+year, and a six-digit counter that starts again every 1 April. The invoice is issued when
+the order ships.
+
+**Implementation approach:**
+- Format `{prefix}-{YYYY}-{NNNNNN}`. `YYYY` is the Indian financial year (April to March)
+  as two two-digit years: `2627` is 1 April 2026 to 31 March 2027. The year is worked out
+  in the store's time zone (`shop.timezone`, default `Asia/Kolkata`), so an invoice issued
+  at 00:30 on 1 April India time belongs to the new year.
+- The prefix is the setting `invoice.prefix` (default `INV`, 1 to 4 capital letters or
+  digits), so numbers stay within GST's 16-character limit. Changing the prefix does not
+  restart the counter; the counter belongs to the financial year.
+- Numbers are unique and consecutive with no gaps: `invoice_sequences` holds the last
+  number per year and is locked (`SELECT … FOR UPDATE`) while a number is taken, inside the
+  same transaction that marks the order shipped. If shipping fails, neither the invoice
+  nor the number is kept.
+- One invoice per order (`invoices.order_id` is unique). It is never edited: it stores the
+  seller (legal name, GSTIN, address, state) and the buyer (name, GSTIN, billing and
+  shipping addresses) as they were, plus the GST totals. Lines come from the order items,
+  which are immutable snapshots, and a shipping line (SAC from `tax.shipping_sac_code`).
+- If the store GSTIN is not set, the invoice is still issued and shows a warning.
+- Staff open a printable page from the order; shoppers get it from the API with a link
+  that works for 30 minutes without signing in. Saving as PDF is done by the browser.
+- Credit notes for returns are not built yet (K35).
+
+### A20. Admin sales operations — Approved 2026-12-07 (Phase 5)
+
+- **Permissions** (D7: one constant pair and one grant migration, `500001`): `shoppers.view`
+  for order-manager and support; `coupons.*` and `banners.*` for marketing; `reports.view`
+  only for admin and super-admin, because the reports show revenue and GST totals.
+- **One implementation for web and API.** The admin order screens and the staff API use the
+  same form requests (`UpdateOrderStatusRequest`, `CancelOrderRequest`,
+  `ReturnOrderRequest`, `RefundOrderRequest`), the same list query (`OrderSearch`) and the
+  same services. A refund from the admin form carries a key generated when the page was
+  drawn, so a double submit refunds once.
+- **Dates.** Stored in UTC. Admin screens, invoices and reports show and group dates in
+  `shop.timezone`. Coupon and banner dates are typed in that zone.
+- **Reports.** Sales are orders placed in the period that were not cancelled, did not fail
+  and are not waiting for payment (`grand_total`, so GST and shipping included). Refunds
+  count on the day they were processed. GST figures come from invoices issued in the
+  period. Periods are whole days, at most 366. CSV cells that could start a spreadsheet
+  formula are prefixed with `'`.
+- **Coupons** that any order used cannot be deleted, only deactivated, so orders and reports
+  keep their coupon. **Banners** link to an `https://` address or a path inside the store;
+  the public list shows active banners inside their dates, lowest position first, at most
+  10, and is also part of `GET /home`.
+- **CRM web retirement (refines D1).** Middleware `crm:web` / `crm:api` answers 404 when
+  `crm.web_enabled` / `crm.api_enabled` is off; the CRM sidebar group, dashboard widgets and
+  Livewire tables follow the web switch. The backup is `php artisan crm:backup <folder>`
+  (a JSON file with `customers`, `projects`, and the CRM rows of `activity_log` and
+  `notifications`; the folder must be outside the application) and the restore is
+  `php artisan crm:restore <file>`, which inserts missing rows only.
+- **Logging.** `BusinessRuleViolation` is not reported (K34 fixed); gateway and refund
+  failures are still logged where they happen.

@@ -46,3 +46,45 @@ Artisan::command('orders:expire-unpaid', function (\App\Modules\Payment\Services
 })->purpose('Expire online orders whose payment window has passed');
 
 Schedule::command('orders:expire-unpaid')->everyFiveMinutes()->withoutOverlapping();
+
+// One-off after the Phase 5 upgrade: orders shipped before invoices existed get one now
+// (decision D8). Safe to run again; orders with an invoice are skipped.
+Artisan::command('invoices:issue-missing', function (\App\Modules\Order\Services\InvoiceService $invoices) {
+    $this->info($invoices->issueMissing().' invoices issued.');
+})->purpose('Issue GST invoices for shipped orders that have none');
+
+// CRM retirement (decision D1): back up the CRM data before turning a crm.* switch off.
+Artisan::command('crm:backup {directory : A folder outside the application}', function (string $directory, \App\Modules\Customer\Services\CrmArchiveService $archive) {
+    try {
+        $result = $archive->backup($directory);
+    } catch (\InvalidArgumentException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    foreach ($result['counts'] as $table => $count) {
+        $this->line("{$table}: {$count} rows");
+    }
+    $this->info("Backup written to {$result['path']}");
+    $this->line("SHA-256 {$result['sha256']}");
+
+    return 0;
+})->purpose('Back up the CRM tables and CRM log rows to a JSON file');
+
+Artisan::command('crm:restore {file}', function (string $file, \App\Modules\Customer\Services\CrmArchiveService $archive) {
+    try {
+        $added = $archive->restore($file);
+    } catch (\InvalidArgumentException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    foreach ($added as $table => $count) {
+        $this->line("{$table}: {$count} rows added");
+    }
+    $this->info('Restore finished. Rows already in the database were left as they are.');
+
+    return 0;
+})->purpose('Put back CRM rows from a crm:backup file (missing rows only)');

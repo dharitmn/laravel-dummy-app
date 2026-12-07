@@ -4,6 +4,59 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-07 — Phase 5: admin sales operations and dashboard (branch `feature/ecommerce-phase-5`)
+
+Commits: `6bc0770` (5.1 orders admin, permissions, invoice settings), `3d3c310` (5.2
+shoppers), `466683e` (5.3 coupons), `46eecd2` (5.4 banners), `91ad69e` (5.5 GST
+invoices), `98ec0c3` (5.6 dashboard and report), `27abdde` (5.7 CRM switch), `66af49f`
+(5.8 K34), plus the top-products and documentation commit.
+
+- **Owner decision D8.** Invoice numbers `INV-2627-000001` (prefix setting, financial
+  year, six-digit sequence per year); issued when the order ships.
+- **Orders admin.** Livewire list with the API's filters (`OrderSearch`), order page with
+  every action. The web screens and the staff API share the form requests in
+  `Order/Http/Requests`, so rules and messages match. Failed refunds show a red notice on
+  the order and a dashboard count (K32). Resolves K33.
+- **Shoppers, coupons, banners.** Read-only shoppers; coupon admin where a used coupon
+  cannot be deleted (resolves K30); banners table, admin screens and public API. Coupon and
+  banner dates are entered in `shop.timezone` and stored in UTC.
+- **Invoices.** `invoices` and `invoice_sequences`; the number is taken under a row lock
+  inside the same transaction as the move to Shipped, so a failed shipment leaves no gap.
+  Seller and buyer are stored as snapshots; lines are read from the order items plus a
+  shipping line. Staff print view, shopper signed link (30 minutes), API endpoints,
+  `invoice_number` on order resources, `invoices:issue-missing` for older orders (K39).
+- **Reports.** New Report module: today's numbers for the dashboard, the sales and GST
+  report by India day (sales, refunds, net, average order, top products, GST by rate and
+  shipping), CSV downloads with spreadsheet-formula escaping, staff API endpoint.
+- **CRM retirement switch (D1, refined in A20).** Flags, `crm` middleware (routes stay
+  registered and answer 404), hidden navigation and dashboard numbers, Livewire table
+  guards, `crm:backup` (JSON outside the app folder, SHA-256 printed) and `crm:restore`
+  (missing rows only). The switch is left on; turning it off is the owner's step.
+- **Logging.** `BusinessRuleViolation` is in `dontReport` (resolves K34).
+- **Fixes during the phase.** The refund test reused the order's `Idempotency-Key` header
+  (headers persist between test requests); `BannerRequest::image()` clashed with
+  `Request::image()` (renamed `uploadedImage()`); `invoices:issue-missing` walks order ids
+  instead of chunking a shrinking result. Found in the final full run and the smoke test:
+  two role tests still expected the Phase 4 grants (failing since 5.1, now updated to the
+  A20 grants), and the "no invoice yet" 404 message was replaced by the API's generic
+  "Resource not found." (the invoice endpoints now answer the 404 envelope themselves,
+  with assertions on the message).
+- **Docs.** D8, A20, K35–K40 (K30, K33, K34 resolved, K32 updated), API documentation,
+  database schema, architecture, status, next steps.
+- **Tests.** Main suite 287 → 330, MySQL suite 12 → 13.
+- **Dev database and smoke test.** `dummy` migrated (`500001`–`500004`). Smoke-tested over
+  HTTP on `dummy.test` with a temporary admin, shopper, product and banner (34 checks):
+  banners and home API, COD checkout, 404 with message before shipping, dashboard commerce
+  numbers, processing → packed → shipped issuing `INV-2627-000001`, staff and shopper
+  invoice endpoints, the signed invoice page (tampered signature and changed expiry
+  refused), refused cancel after shipping, sales report API, staff web login and every new
+  admin screen and CSV, `crm:backup` (26 customers, 38 projects) and its refusal of a
+  folder inside the app. Every test row, the backup file and the changed setting were
+  removed or restored afterwards (CRM data unchanged).
+
+Not built in Phase 5 (moved, see `IMPLEMENTATION_STATUS.md`): product reviews, dashboard
+charts, an activity log screen, non-coupon discounts, credit notes (K35).
+
 ## 2026-12-07 — Phase 4: commerce engine and customer API (branch `feature/ecommerce-phase-4`)
 
 Commits: `add95fe` (4.1 account), `1986d11` (4.2 catalog API), `1657506` (4.3 cart and

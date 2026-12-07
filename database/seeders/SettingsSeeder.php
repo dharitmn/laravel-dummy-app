@@ -24,12 +24,18 @@ class SettingsSeeder extends Seeder
         ['key' => 'store.legal_name', 'value' => '', 'group' => 'store', 'type' => 'string'],
         ['key' => 'store.gstin', 'value' => '', 'group' => 'store', 'type' => 'string'],
         ['key' => 'store.state_code', 'value' => '', 'group' => 'store', 'type' => 'string'],
+        // Registered address printed on GST invoices (Phase 5).
+        ['key' => 'store.address', 'value' => '', 'group' => 'store', 'type' => 'string'],
+        // GST invoice numbers: PREFIX-YYYY-NNNNNN, e.g. INV-2627-000001 (decision D8).
+        ['key' => 'invoice.prefix', 'value' => 'INV', 'group' => 'invoice', 'type' => 'string'],
 
         // Indian retail prices (MRP) are normally quoted inclusive of all taxes.
         ['key' => 'tax.prices_include_gst', 'value' => '1', 'group' => 'tax', 'type' => 'boolean'],
         // Empty means no GST is added to shipping charges until the owner's
         // accountant confirms the treatment.
         ['key' => 'tax.shipping_gst_rate', 'value' => '', 'group' => 'tax', 'type' => 'string'],
+        // SAC code printed on the shipping line of GST invoices, for example 996812 (D8).
+        ['key' => 'tax.shipping_sac_code', 'value' => '', 'group' => 'tax', 'type' => 'string'],
 
         ['key' => 'payments.cod_enabled', 'value' => '1', 'group' => 'payments', 'type' => 'boolean'],
         // Empty means no maximum order value for cash on delivery.

@@ -26,6 +26,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Shipping methods administration under `/shipping-methods`.
 - Staff order API under `/api/v1/admin/orders`: status updates with tracking, cancellation, returns and refunds; order email updates for shoppers.
 - Order and refund permissions, given to the order-manager role (and view-only to support).
+- Order administration under `/orders`: search and filters, order page with GST totals, payments, refunds and history; status changes with tracking, cancellation, returns and partial refunds.
+- Read-only shopper administration under `/shoppers`.
+- Coupon and home-screen banner administration under `/coupons` and `/banners`; `GET /api/v1/banners` and banners in `GET /api/v1/home`.
+- GST tax invoices, numbered `INV-2627-000001` per financial year and issued when an order ships; printable invoice for staff, a time-limited download link for shoppers, invoice endpoints in the shopper and staff APIs, and `php artisan invoices:issue-missing` for orders shipped earlier.
+- Commerce cards on the dashboard (orders and sales today, orders to fulfil, awaiting payment, failed refunds).
+- Sales and GST report under `/reports/sales` with daily sales, refunds, top products and GST by rate, CSV downloads (daily sales, GST invoice register) and `GET /api/v1/admin/reports/sales`.
+- CRM retirement switches `CRM_WEB_ENABLED` and `CRM_API_ENABLED`, with `php artisan crm:backup` and `crm:restore`.
+- Store settings for the invoice: store address, invoice number prefix and the SAC code for shipping; `SHOP_TIMEZONE` for dates on pages, invoices and reports.
+- Permissions for shoppers, coupons, banners and reports; coupons and banners given to the marketing role, shoppers to order-manager and support.
 
 ### Changed
 - Upgraded to NativePHP Mobile 4.6.1 with PHP `^8.4`; the app boots in WebView mode at `/mobile/dashboard`.
@@ -33,7 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mobile login shows the underlying error when `APP_DEBUG` is on.
 - API tokens now carry an audience (staff or shopper) and expire (staff 30 days, shopper 60 days).
 - Default currency is INR.
-- The admin sidebar is grouped into Catalog, Inventory, Sales, CRM and System sections.
+- The admin sidebar is grouped into Catalog, Inventory, Sales, Marketing, CRM and System sections.
+- A coupon that has been used on an order can no longer be deleted; deactivate it instead.
 - Role permissions are only ever added by updates; changes made in the roles screen are kept.
 
 ### Fixed
@@ -41,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Telescope crashed the mobile app (`gethostname()` missing on Android PHP).
 - Settings failed to load from the database cache after the first request.
 - The dashboard showed CRM figures and project names to staff without CRM access.
+- Business rule refusals (for example "out of stock") are no longer written to the error log.
 
 ### Removed
 - The legacy staff API paths directly under `/api/v1` (staff apps use `/api/v1/admin` since Phase 1).
