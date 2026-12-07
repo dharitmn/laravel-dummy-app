@@ -16,7 +16,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Telescope is a dev tool for the web portal only. Never register it inside
+        // the NativePHP shell: APP_ENV is "local" there too, debug builds can ship
+        // dev packages, and the Android PHP build lacks gethostname(), which
+        // Telescope calls on every request.
+        $insideNativeShell = env('NATIVEPHP_RUNNING') || getenv('NATIVEPHP_PLATFORM') !== false || ! empty($_SERVER['NATIVEPHP_PLATFORM']);
+
+        if ($this->app->environment('local') && ! $insideNativeShell && class_exists(\Laravel\Telescope\TelescopeServiceProvider::class)) {
+            $this->app->register(\Laravel\Telescope\TelescopeServiceProvider::class);
+            $this->app->register(TelescopeServiceProvider::class);
+        }
     }
 
     /**

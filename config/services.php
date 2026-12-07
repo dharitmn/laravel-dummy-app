@@ -35,7 +35,8 @@ return [
         ],
     ],
 
-    // Central API consumed by the NativePHP mobile app.
+    // Central API consumed by the NativePHP mobile app. MOBILE_API_BASE_URL must be
+    // set for device builds: the NativePHP shell overrides APP_URL to 127.0.0.1.
     'mobile_api' => [
         'url' => env('MOBILE_API_BASE_URL', env('APP_URL', 'http://localhost')),
         // Same API reached without leaving the host (browser previews of /mobile).

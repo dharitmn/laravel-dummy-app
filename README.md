@@ -89,12 +89,46 @@ php artisan test
 
 ## Mobile app (NativePHP)
 
-The mobile UI lives under `/mobile/*` with screens for login, dashboard, customers, projects, notifications, profile and settings. The app authenticates against the central API (Sanctum device token) and reads/writes all data through it, so the app and the web portal share one database — set `MOBILE_API_BASE_URL` in `.env` before building (it is baked into the APK). Device integrations use NativePHP facades with graceful browser fallbacks:
+The mobile UI lives under `/mobile/*` with screens for login, dashboard, customers, projects, notifications, profile and settings. The app authenticates against the central API (Sanctum device token) and reads/writes all data through it, so the app and the web portal share one database — set `APP_URL` in `.env` before building (it is baked into the APK as the API base URL). Device integrations use NativePHP facades with graceful browser fallbacks:
 
 - **Camera** → avatar capture (`Camera::getPhoto()` + `OnNative(PhotoTaken)`)
 - **Geolocation** → current position on Settings
 - **Biometrics** → app-lock toggle persisted in `SecureStorage`
 - **Push** → `PushNotifications::enroll()`, FCM token stored on the user (`users.fcm_token`)
+
+### Exposing the API with ngrok
+
+The phone cannot reach `http://dummy.test`, so during development the portal is published through an ngrok tunnel and the app is built against that URL.
+
+1. Install [ngrok](https://ngrok.com/download), sign in, then register your authtoken once:
+
+   ```bash
+   ngrok config add-authtoken <your-ngrok-authtoken>
+   ```
+
+2. Start Laragon so the portal answers at `http://dummy.test`.
+
+3. Start the tunnel in a separate terminal and keep it running. The `--host-header` flag is required because Laragon routes requests by virtual host name:
+
+   ```bash
+   ngrok http --host-header=dummy.test 80
+   ```
+
+4. Copy the **Forwarding** https URL ngrok prints (for example `https://xxxx.ngrok-free.app`) into both `APP_URL` and `MOBILE_API_BASE_URL` in `.env`. `APP_URL` drives generated links on the web portal; `MOBILE_API_BASE_URL` is baked into the APK and is what the phone calls. They need to be separate because the NativePHP shell overrides `APP_URL` to `http://127.0.0.1` inside the app. With `APP_ENV=local` the app forces https for tunnel URLs.
+
+5. Rebuild the app whenever `MOBILE_API_BASE_URL` changes (and clear app data after installing):
+
+   ```bash
+   php artisan native:run android
+   ```
+
+6. Free ngrok URLs rotate on every restart, which forces a rebuild each time. Reserve a static domain in the ngrok dashboard and start the tunnel with it instead:
+
+   ```bash
+   ngrok http --host-header=dummy.test --url=<name>.ngrok-free.app 80
+   ```
+
+Notes: `ApiClient` already sends the `ngrok-skip-browser-warning` header, so the free-tier interstitial does not block API calls. If the mobile login shows "Could not reach the server", the tunnel is down or the URL has rotated.
 
 ### Building the app
 
@@ -108,6 +142,16 @@ php artisan native:release       # bump version for store builds
 ```
 
 App identity is set in `.env` (`NATIVEPHP_APP_ID`, `NATIVEPHP_APP_VERSION`, `NATIVEPHP_DEEPLINK_SCHEME`).
+
+The app boots in WebView mode: `NATIVEPHP_BOOT_MODE=web` makes the v4 shell load `NATIVEPHP_START_URL` (`/mobile/dashboard`) directly in the WebView, so the Blade screens under `/mobile/*` remain the mobile UI. Keep it that way until screens are converted to native EDGE components: nativephp/mobile 4.5.2 cannot render a URL-based `<webview>` native element, so a `Route::native()` screen wrapping the web app shows nothing on device.
+
+Debug builds (`native:run android`, the default) bundle `require-dev` packages too; only release builds use `composer install --no-dev`. Any dev-only package with runtime hooks, such as Telescope, must therefore be guarded so it never registers inside the native shell (see `AppServiceProvider::register()`).
+
+After installing a rebuilt APK over an existing install, clear the app data so the new PHP bundle is extracted. The shell only re-extracts when `NATIVEPHP_APP_VERSION` or `NATIVEPHP_APP_VERSION_CODE` changes:
+
+```bash
+adb shell pm clear com.new.dummy
+```
 
 ### Android Debug Build
 

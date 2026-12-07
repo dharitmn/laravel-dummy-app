@@ -36,10 +36,18 @@ class MobileAuthController extends Controller
                 'password' => $credentials['password'],
                 'device_name' => 'mobile-app',
             ]);
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            report($e);
+
+            $message = 'Could not reach the server. Check your connection (is the tunnel running?).';
+
+            if (config('app.debug')) {
+                $message .= ' ['.get_class($e).': '.$e->getMessage().']';
+            }
+
             return back()
                 ->withInput($request->only('email'))
-                ->withErrors(['email' => 'Could not reach the server. Check your connection (is the ngrok tunnel running?).']);
+                ->withErrors(['email' => $message]);
         }
 
         if ($response->status() === 422) {
