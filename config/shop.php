@@ -14,7 +14,7 @@ return [
 
     // Page that completes a shopper password reset (storefront, Phase 6, or an app deep
     // link). Receives ?token=...&email=... . Never the staff reset page (K18).
-    'password_reset_url' => env('SHOP_PASSWORD_RESET_URL', rtrim((string) env('APP_URL', 'http://localhost'), '/').'/shop/reset-password'),
+    'password_reset_url' => env('SHOP_PASSWORD_RESET_URL', rtrim((string) env('APP_URL', 'http://localhost'), '/').'/reset-password'),
 
     // The store's business time zone. Dates stay stored in UTC; this zone decides the
     // Indian financial year of an invoice (April to March) and how admin screens and

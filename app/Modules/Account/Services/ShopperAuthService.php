@@ -8,21 +8,21 @@ use App\Modules\Account\Models\ShopperAccount;
 use App\Modules\Shared\Enums\TokenAudience;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Registration and token authentication for shoppers (mobile app API).
- * Website (session) login on the `customer` guard arrives with the storefront.
+ * Shopper sign-up, sign-in and password reset, shared by the customer API (tokens) and the
+ * storefront website (the session guard "customer", decision D10).
  */
 class ShopperAuthService
 {
     /**
      * @param  array{name: string, email: string, phone?: string|null, password: string}  $data
-     * @return array{0: ShopperAccount, 1: string} the account and a plain-text token
      */
-    public function register(array $data, string $deviceName): array
+    public function createAccount(array $data): ShopperAccount
     {
-        return DB::transaction(function () use ($data, $deviceName) {
+        return DB::transaction(function () use ($data) {
             $account = ShopperAccount::query()->create([
                 'name' => $data['name'],
                 'email' => $this->normaliseEmail($data['email']),
@@ -33,16 +33,29 @@ class ShopperAuthService
 
             activity('shopper-auth')->causedBy($account)->log('registered');
 
-            return [$account, $this->issueToken($account, $deviceName)];
+            return $account;
         });
     }
 
     /**
-     * @return array{0: ShopperAccount, 1: string}
+     * @param  array{name: string, email: string, phone?: string|null, password: string}  $data
+     * @return array{0: ShopperAccount, 1: string} the account and a plain-text token
+     */
+    public function register(array $data, string $deviceName): array
+    {
+        $account = $this->createAccount($data);
+
+        return [$account, $this->issueToken($account, $deviceName)];
+    }
+
+    /**
+     * Checks the email and password of an active account and records the sign-in.
+     *
+     * @param  array<string, mixed>  $properties  extra activity log properties
      *
      * @throws ValidationException
      */
-    public function login(string $email, string $password, string $deviceName): array
+    public function authenticate(string $email, string $password, string $event, array $properties = []): ShopperAccount
     {
         /** @var ShopperAccount|null $account */
         $account = ShopperAccount::query()->where('email', $this->normaliseEmail($email))->first();
@@ -57,10 +70,19 @@ class ShopperAuthService
 
         $account->forceFill(['last_login_at' => now()])->save();
 
-        activity('shopper-auth')
-            ->causedBy($account)
-            ->withProperties(['device' => $deviceName])
-            ->log('api_login');
+        activity('shopper-auth')->causedBy($account)->withProperties($properties)->log($event);
+
+        return $account;
+    }
+
+    /**
+     * @return array{0: ShopperAccount, 1: string}
+     *
+     * @throws ValidationException
+     */
+    public function login(string $email, string $password, string $deviceName): array
+    {
+        $account = $this->authenticate($email, $password, 'api_login', ['device' => $deviceName]);
 
         return [$account, $this->issueToken($account, $deviceName)];
     }
@@ -70,6 +92,45 @@ class ShopperAuthService
         $account->currentAccessToken()?->delete();
 
         activity('shopper-auth')->causedBy($account)->log('api_logout');
+    }
+
+    /**
+     * Sends a reset link to an active account. Says nothing about whether the email exists.
+     */
+    public function sendResetLink(string $email): void
+    {
+        Password::broker('shopper_accounts')->sendResetLink([
+            'email' => $this->normaliseEmail($email),
+            'is_active' => true,
+        ]);
+    }
+
+    /**
+     * Sets a new password from a reset token and signs the account out of the app.
+     *
+     * @throws ValidationException
+     */
+    public function resetPassword(string $email, string $token, string $password): void
+    {
+        $status = Password::broker('shopper_accounts')->reset(
+            [
+                'email' => $this->normaliseEmail($email),
+                'token' => $token,
+                'password' => $password,
+                'password_confirmation' => $password,
+            ],
+            function (ShopperAccount $shopper, string $password) {
+                $shopper->update(['password' => $password]);
+                // A reset means the old password may be known to someone else.
+                $shopper->tokens()->delete();
+
+                activity('shopper-auth')->causedBy($shopper)->log('password_reset');
+            },
+        );
+
+        if ($status !== Password::PASSWORD_RESET) {
+            throw ValidationException::withMessages(['email' => [__($status)]]);
+        }
     }
 
     /**
