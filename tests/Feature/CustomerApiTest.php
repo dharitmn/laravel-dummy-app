@@ -17,7 +17,7 @@ class CustomerApiTest extends TestCase
         Customer::factory(3)->create();
 
         $this->actingAsStaffToken($admin)
-            ->getJson('/api/v1/customers')
+            ->getJson('/api/v1/admin/customers')
             ->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonCount(3, 'data')
@@ -31,7 +31,7 @@ class CustomerApiTest extends TestCase
         Customer::factory()->create(['name' => 'Initech']);
 
         $this->actingAsStaffToken($admin)
-            ->getJson('/api/v1/customers?search=Globex')
+            ->getJson('/api/v1/admin/customers?search=Globex')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Globex Corporation');
@@ -41,7 +41,7 @@ class CustomerApiTest extends TestCase
     {
         $admin = $this->admin();
 
-        $response = $this->actingAsStaffToken($admin)->postJson('/api/v1/customers', [
+        $response = $this->actingAsStaffToken($admin)->postJson('/api/v1/admin/customers', [
             'name' => 'Acme Inc',
             'email' => 'contact@acme.test',
             'status' => 'lead',
@@ -58,7 +58,7 @@ class CustomerApiTest extends TestCase
     public function test_validation_rejects_missing_name(): void
     {
         $this->actingAsStaffToken($this->admin())
-            ->postJson('/api/v1/customers', ['status' => 'lead'])
+            ->postJson('/api/v1/admin/customers', ['status' => 'lead'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('name');
     }
@@ -66,7 +66,7 @@ class CustomerApiTest extends TestCase
     public function test_staff_cannot_create_customers(): void
     {
         $this->actingAsStaffToken($this->staff())
-            ->postJson('/api/v1/customers', [
+            ->postJson('/api/v1/admin/customers', [
                 'name' => 'Should Fail',
                 'status' => 'lead',
             ])->assertForbidden();
@@ -78,13 +78,13 @@ class CustomerApiTest extends TestCase
         $customer = Customer::factory()->create();
 
         $this->actingAsStaffToken($admin)
-            ->getJson("/api/v1/customers/{$customer->uuid}")
+            ->getJson("/api/v1/admin/customers/{$customer->uuid}")
             ->assertOk()
             ->assertJsonPath('data.uuid', $customer->uuid);
 
         // Numeric ids are not valid API identifiers.
         $this->actingAsStaffToken($admin)
-            ->getJson("/api/v1/customers/{$customer->id}")
+            ->getJson("/api/v1/admin/customers/{$customer->id}")
             ->assertNotFound();
     }
 
@@ -94,13 +94,13 @@ class CustomerApiTest extends TestCase
         $customer = Customer::factory()->create(['status' => 'lead']);
 
         $this->actingAsStaffToken($admin)
-            ->putJson("/api/v1/customers/{$customer->uuid}", [
+            ->putJson("/api/v1/admin/customers/{$customer->uuid}", [
                 'name' => $customer->name,
                 'status' => 'active',
             ])->assertOk()->assertJsonPath('data.status', 'active');
 
         $this->actingAsStaffToken($admin)
-            ->deleteJson("/api/v1/customers/{$customer->uuid}")
+            ->deleteJson("/api/v1/admin/customers/{$customer->uuid}")
             ->assertOk();
 
         $this->assertSoftDeleted('customers', ['id' => $customer->id]);

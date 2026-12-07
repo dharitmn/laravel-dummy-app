@@ -40,6 +40,16 @@ trait SeedsRolesAndPermissions
         return User::factory()->create()->syncRoles('inventory-manager');
     }
 
+    /** A staff user with $role. Seeds the roles only once per test (seeding is slow). */
+    protected function withRole(string $role): User
+    {
+        if (! \Spatie\Permission\Models\Role::query()->where('name', $role)->exists()) {
+            $this->seedRoles();
+        }
+
+        return User::factory()->create()->syncRoles($role);
+    }
+
     protected function staff(): User
     {
         $this->seedRoles();

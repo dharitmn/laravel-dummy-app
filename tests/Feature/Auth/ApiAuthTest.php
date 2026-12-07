@@ -14,7 +14,7 @@ class ApiAuthTest extends TestCase
     {
         $user = User::factory()->create(['password' => 'secret-password']);
 
-        $response = $this->postJson('/api/v1/auth/login', [
+        $response = $this->postJson('/api/v1/admin/auth/login', [
             'email' => $user->email,
             'password' => 'secret-password',
             'device_name' => 'phpunit-device',
@@ -30,7 +30,7 @@ class ApiAuthTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->postJson('/api/v1/auth/login', [
+        $this->postJson('/api/v1/admin/auth/login', [
             'email' => $user->email,
             'password' => 'wrong-password',
             'device_name' => 'phpunit-device',
@@ -44,7 +44,7 @@ class ApiAuthTest extends TestCase
             'is_active' => false,
         ]);
 
-        $this->postJson('/api/v1/auth/login', [
+        $this->postJson('/api/v1/admin/auth/login', [
             'email' => $user->email,
             'password' => 'secret-password',
             'device_name' => 'phpunit-device',
@@ -56,7 +56,7 @@ class ApiAuthTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAsStaffToken($user)
-            ->getJson('/api/v1/auth/me')
+            ->getJson('/api/v1/admin/auth/me')
             ->assertOk()
             ->assertJsonPath('data.user.uuid', $user->uuid);
     }
@@ -65,20 +65,20 @@ class ApiAuthTest extends TestCase
     {
         $user = User::factory()->create(['password' => 'secret-password']);
 
-        $token = $this->postJson('/api/v1/auth/login', [
+        $token = $this->postJson('/api/v1/admin/auth/login', [
             'email' => $user->email,
             'password' => 'secret-password',
             'device_name' => 'phpunit-device',
         ])->json('data.token');
 
-        $this->withToken($token)->postJson('/api/v1/auth/logout')->assertOk();
+        $this->withToken($token)->postJson('/api/v1/admin/auth/logout')->assertOk();
 
         $this->assertSame(0, $user->tokens()->count());
     }
 
     public function test_guest_cannot_access_protected_endpoints(): void
     {
-        $this->getJson('/api/v1/auth/me')->assertUnauthorized();
-        $this->getJson('/api/v1/customers')->assertUnauthorized();
+        $this->getJson('/api/v1/admin/auth/me')->assertUnauthorized();
+        $this->getJson('/api/v1/admin/customers')->assertUnauthorized();
     }
 }

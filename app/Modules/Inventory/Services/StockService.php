@@ -15,6 +15,7 @@ use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Notifications\LowStockNotification;
 use App\Modules\Settings\Services\SettingsService;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Permission\Models\Permission;
@@ -27,8 +28,8 @@ use Spatie\Permission\Models\Permission;
  * - writes one row to the append-only stock_movements ledger;
  * - sends a low-stock alert, after commit, when available stock falls to the threshold.
  *
- * Phase 4 adds the order-driven movements (sale, reservation, release, cancellation)
- * through the same locked path.
+ * Orders change stock through reserve(), release(), sell() and restock() (Phase 4),
+ * which lock several rows in a fixed order and record the order as the reference.
  */
 class StockService
 {
@@ -91,6 +92,56 @@ class StockService
             $note,
             $user,
         );
+    }
+
+    /**
+     * Hold stock for an order awaiting online payment: reserved goes up, on_hand does not
+     * change. Refuses the whole set if any variant has too little available stock.
+     *
+     * @param  array<int, int>  $quantities  variant id => quantity
+     * @return list<StockMovement>
+     */
+    public function reserve(array $quantities, Model $reference, ?Warehouse $warehouse = null): array
+    {
+        return $this->applyOrderMovement(StockMovementType::Reservation, $quantities, $reference, $warehouse);
+    }
+
+    /**
+     * Give back a reservation (payment failed or expired, or converted into a sale).
+     *
+     * @param  array<int, int>  $quantities  variant id => quantity
+     * @return list<StockMovement>
+     */
+    public function release(array $quantities, Model $reference, ?Warehouse $warehouse = null): array
+    {
+        return $this->applyOrderMovement(StockMovementType::Release, $quantities, $reference, $warehouse);
+    }
+
+    /**
+     * Stock leaves on an order: on_hand goes down. Refuses the whole set if any variant
+     * has too little available stock.
+     *
+     * @param  array<int, int>  $quantities  variant id => quantity
+     * @return list<StockMovement>
+     */
+    public function sell(array $quantities, Model $reference, ?Warehouse $warehouse = null): array
+    {
+        return $this->applyOrderMovement(StockMovementType::Sale, $quantities, $reference, $warehouse);
+    }
+
+    /**
+     * Put sold stock back: a cancelled order (Cancellation) or returned goods (Return).
+     *
+     * @param  array<int, int>  $quantities  variant id => quantity
+     * @return list<StockMovement>
+     */
+    public function restock(array $quantities, Model $reference, StockMovementType $type, ?User $user = null, ?Warehouse $warehouse = null): array
+    {
+        if (! in_array($type, [StockMovementType::Cancellation, StockMovementType::Return], true)) {
+            throw new InventoryRuleViolation('Restocking records a cancellation or a return.');
+        }
+
+        return $this->applyOrderMovement($type, $quantities, $reference, $warehouse, $user);
     }
 
     /**
@@ -241,6 +292,100 @@ class StockService
             }
 
             return $movement;
+        }, 3);
+    }
+
+    /**
+     * Order-driven movements for several variants in one transaction. Rows are locked in
+     * ascending variant id order, so two checkouts that share variants cannot deadlock
+     * each other (decision A7). Every variant is checked before any row changes.
+     *
+     * @param  array<int, int>  $quantities  variant id => quantity (positive)
+     * @return list<StockMovement>
+     */
+    protected function applyOrderMovement(
+        StockMovementType $type,
+        array $quantities,
+        Model $reference,
+        ?Warehouse $warehouse,
+        ?User $user = null,
+    ): array {
+        $quantities = array_filter($quantities, fn (int $quantity) => $quantity > 0);
+        ksort($quantities);
+
+        if ($quantities === []) {
+            return [];
+        }
+
+        $warehouse = $this->resolveWarehouse($warehouse);
+        $variants = ProductVariant::withTrashed()->with('product')->whereIn('id', array_keys($quantities))->get()->keyBy('id');
+
+        return DB::transaction(function () use ($type, $quantities, $reference, $warehouse, $user, $variants) {
+            $rows = [];
+            foreach ($quantities as $variantId => $quantity) {
+                $variant = $variants->get($variantId) ?? throw new InventoryRuleViolation('An item in this order no longer exists.');
+                $rows[$variantId] = $this->lockRow($variant, $warehouse);
+            }
+
+            foreach ($quantities as $variantId => $quantity) {
+                $inventory = $rows[$variantId];
+                $variant = $variants->get($variantId);
+                $name = trim(($variant->product?->name ?? $variant->sku).' '.($variant->product ? '('.$variant->sku.')' : ''));
+
+                $refused = match ($type) {
+                    StockMovementType::Reservation, StockMovementType::Sale => $inventory->available() < $quantity
+                        ? ($inventory->available() > 0 ? "Only {$inventory->available()} left in stock for {$name}." : "{$name} is out of stock.")
+                        : null,
+                    StockMovementType::Release => $inventory->reserved < $quantity
+                        ? "Cannot release {$quantity} of {$variant->sku}: only {$inventory->reserved} reserved."
+                        : null,
+                    default => null,
+                };
+
+                if ($refused !== null) {
+                    throw new InventoryRuleViolation($refused);
+                }
+            }
+
+            $movements = [];
+            foreach ($quantities as $variantId => $quantity) {
+                $inventory = $rows[$variantId];
+                $variant = $variants->get($variantId);
+                $threshold = $this->thresholdFor($inventory);
+                $availableBefore = $inventory->available();
+
+                $change = match ($type) {
+                    StockMovementType::Sale => -$quantity,
+                    StockMovementType::Release => -$quantity,
+                    default => $quantity,
+                };
+
+                if (in_array($type, [StockMovementType::Reservation, StockMovementType::Release], true)) {
+                    $inventory->reserved += $change;
+                } else {
+                    $inventory->on_hand += $change;
+                }
+                $inventory->save();
+
+                $movements[] = StockMovement::query()->create([
+                    'variant_id' => $variantId,
+                    'warehouse_id' => $warehouse->id,
+                    'type' => $type,
+                    'quantity' => $change,
+                    'on_hand_after' => $inventory->on_hand,
+                    'reserved_after' => $inventory->reserved,
+                    'reference_type' => $reference->getMorphClass(),
+                    'reference_id' => $reference->getKey(),
+                    'user_id' => $user?->id,
+                ]);
+
+                if ($availableBefore > $threshold && $inventory->available() <= $threshold) {
+                    $available = $inventory->available();
+                    DB::afterCommit(fn () => $this->sendLowStockAlert($variant, $warehouse, $available, $threshold));
+                }
+            }
+
+            return $movements;
         }, 3);
     }
 

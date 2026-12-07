@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Models\User;
+use App\Modules\Account\Models\ShopperAddress;
+use App\Modules\Account\Policies\ShopperAddressPolicy;
 use App\Modules\Auth\Listeners\LogFailedLogin;
 use App\Modules\Catalog\Models\Attribute;
 use App\Modules\Catalog\Models\Brand;
@@ -20,9 +22,13 @@ use App\Modules\Customer\Models\Customer;
 use App\Modules\Customer\Policies\CustomerPolicy;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Policies\InventoryPolicy;
+use App\Modules\Order\Models\Order;
+use App\Modules\Order\Policies\OrderPolicy;
 use App\Modules\Project\Models\Project;
 use App\Modules\Project\Policies\ProjectPolicy;
 use App\Modules\RolePermission\Policies\RolePolicy;
+use App\Modules\Shipping\Models\ShippingMethod;
+use App\Modules\Shipping\Policies\ShippingMethodPolicy;
 use App\Modules\User\Policies\UserPolicy;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Support\Facades\Event;
@@ -49,6 +55,9 @@ class ModuleServiceProvider extends ServiceProvider
         Attribute::class => AttributePolicy::class,
         Product::class => ProductPolicy::class,
         Inventory::class => InventoryPolicy::class,
+        Order::class => OrderPolicy::class,
+        ShopperAddress::class => ShopperAddressPolicy::class,
+        ShippingMethod::class => ShippingMethodPolicy::class,
     ];
 
     public function register(): void
@@ -76,16 +85,23 @@ class ModuleServiceProvider extends ServiceProvider
     protected array $modules = [
         'Account',
         'Auth',
+        'Cart',
         'Catalog',
+        'Checkout',
         'Customer',
         'Dashboard',
         'Inventory',
+        'Marketing',
         'Mobile',
         'Notification',
+        'Order',
+        'Payment',
         'Project',
         'RolePermission',
         'Settings',
+        'Shipping',
         'User',
+        'Wishlist',
     ];
 
     protected function loadModuleRoutes(): void
@@ -105,11 +121,10 @@ class ModuleServiceProvider extends ServiceProvider
     }
 
     /**
-     * A module's routes/api.php is the staff (admin) API. It is served under
-     * /api/v1/admin, and also at the legacy /api/v1 paths used by already
-     * installed staff app builds. The legacy mount is removed in Phase 4 (see
-     * docs/ecommerce/API_DOCUMENTATION.md). Every protected group in these files
-     * uses the "audience:staff" middleware.
+     * A module's routes/api.php is the staff (admin) API, served under
+     * /api/v1/admin only. The legacy unprefixed /api/v1 mount was removed in
+     * Phase 4 because /api/v1 belongs to the shopper API. Every protected group
+     * in these files uses the "audience:staff" middleware.
      */
     protected function loadStaffApiRoutes(string $path): void
     {
@@ -118,7 +133,6 @@ class ModuleServiceProvider extends ServiceProvider
         }
 
         Route::prefix('api/v1/admin')->name('api.admin.')->middleware('api')->group($path);
-        Route::prefix('api/v1')->name('api.')->middleware('api')->group($path);
     }
 
     /**
