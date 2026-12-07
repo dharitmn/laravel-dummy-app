@@ -10,7 +10,7 @@ use Tests\TestCase;
 
 /**
  * Phase 1 task 1.1 and 1.2: staff tokens carry the staff ability and expire,
- * and the staff API is served under /api/v1/admin and the legacy /api/v1.
+ * and the staff API is served under /api/v1/admin only (legacy mount removed in Phase 4).
  */
 class StaffApiTokenTest extends TestCase
 {
@@ -38,7 +38,7 @@ class StaffApiTokenTest extends TestCase
         $this->assertTrue($token->expires_at->between(now()->addDays(29), now()->addDays(31)));
     }
 
-    public function test_staff_api_is_served_under_the_admin_prefix_and_the_legacy_prefix(): void
+    public function test_staff_api_is_served_under_the_admin_prefix_only(): void
     {
         $user = User::factory()->create(['password' => 'secret-password']);
         $token = $this->loginAndGetToken($user);
@@ -47,17 +47,12 @@ class StaffApiTokenTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.user.uuid', $user->uuid);
 
-        $this->withToken($token)->getJson('/api/v1/auth/me')
-            ->assertOk()
-            ->assertJsonPath('data.user.uuid', $user->uuid);
-    }
-
-    public function test_legacy_login_path_still_issues_a_working_token(): void
-    {
-        $user = User::factory()->create(['password' => 'secret-password']);
-        $token = $this->loginAndGetToken($user, '/api/v1');
-
-        $this->withToken($token)->getJson('/api/v1/admin/auth/me')->assertOk();
+        // The legacy unprefixed staff paths are gone (Phase 4).
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertNotFound();
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email, 'password' => 'secret-password', 'device_name' => 'x',
+        ])->assertNotFound();
+        $this->withToken($token)->getJson('/api/v1/customers')->assertNotFound();
     }
 
     public function test_tokens_issued_before_abilities_existed_keep_working(): void

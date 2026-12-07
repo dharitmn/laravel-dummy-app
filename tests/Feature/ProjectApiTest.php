@@ -23,7 +23,7 @@ class ProjectApiTest extends TestCase
         $assignee = User::factory()->create();
         $customer = Customer::factory()->create();
 
-        $response = $this->actingAsStaffToken($admin)->postJson('/api/v1/projects', [
+        $response = $this->actingAsStaffToken($admin)->postJson('/api/v1/admin/projects', [
             'customer_id' => $customer->id,
             'name' => 'Website relaunch',
             'status' => 'pending',
@@ -43,7 +43,7 @@ class ProjectApiTest extends TestCase
         $admin = $this->admin();
         $customer = Customer::factory()->create();
 
-        $this->actingAsStaffToken($admin)->postJson('/api/v1/projects', [
+        $this->actingAsStaffToken($admin)->postJson('/api/v1/admin/projects', [
             'customer_id' => $customer->id,
             'name' => 'Bad dates',
             'status' => 'pending',
@@ -60,7 +60,7 @@ class ProjectApiTest extends TestCase
         Project::factory()->create(['status' => 'in_progress']);
 
         $this->actingAsStaffToken($admin)
-            ->getJson('/api/v1/projects?status=completed')
+            ->getJson('/api/v1/admin/projects?status=completed')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.status', 'completed');
@@ -80,11 +80,11 @@ class ProjectApiTest extends TestCase
         ];
 
         $this->actingAsStaffToken($staff)
-            ->putJson("/api/v1/projects/{$own->uuid}", $payload($own))
+            ->putJson("/api/v1/admin/projects/{$own->uuid}", $payload($own))
             ->assertOk();
 
         $this->actingAsStaffToken($staff)
-            ->putJson("/api/v1/projects/{$foreign->uuid}", $payload($foreign))
+            ->putJson("/api/v1/admin/projects/{$foreign->uuid}", $payload($foreign))
             ->assertForbidden();
     }
 }

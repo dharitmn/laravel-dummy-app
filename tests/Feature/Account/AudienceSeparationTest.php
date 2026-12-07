@@ -24,9 +24,7 @@ class AudienceSeparationTest extends TestCase
 
         $this->withToken($plain)->getJson('/api/v1/admin/auth/me')->assertForbidden();
         $this->withToken($plain)->getJson('/api/v1/admin/customers')->assertForbidden();
-        // The legacy staff paths are protected the same way.
-        $this->withToken($plain)->getJson('/api/v1/customers')->assertForbidden();
-        $this->withToken($plain)->getJson('/api/v1/users')->assertForbidden();
+        $this->withToken($plain)->getJson('/api/v1/admin/users')->assertForbidden();
     }
 
     public function test_a_shopper_token_with_a_wildcard_ability_still_cannot_reach_the_staff_api(): void

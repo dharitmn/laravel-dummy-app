@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Account\Models;
 
+use App\Modules\Account\Notifications\ShopperResetPasswordNotification;
 use App\Modules\Shared\Concerns\HasUuid;
 use Database\Factories\ShopperAccountFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -50,5 +52,18 @@ class ShopperAccount extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(ShopperAddress::class);
+    }
+
+    /**
+     * Shoppers get their own reset email and link, never the staff one (K18).
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new ShopperResetPasswordNotification($token));
     }
 }
