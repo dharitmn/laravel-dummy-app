@@ -34,6 +34,10 @@ class SettingsSeeder extends Seeder
         ['key' => 'payments.cod_enabled', 'value' => '1', 'group' => 'payments', 'type' => 'boolean'],
         // Empty means no maximum order value for cash on delivery.
         ['key' => 'payments.cod_max_order_value', 'value' => '', 'group' => 'payments', 'type' => 'string'],
+
+        // Default for variants without their own threshold: a low-stock alert is sent when
+        // available stock falls to this number or below (Phase 3).
+        ['key' => 'inventory.low_stock_threshold', 'value' => '5', 'group' => 'inventory', 'type' => 'integer'],
     ];
 
     public function run(): void

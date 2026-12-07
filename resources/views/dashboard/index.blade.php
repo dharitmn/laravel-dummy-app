@@ -12,6 +12,22 @@
         </x-card>
     @endcan
 
+    @if ($stock !== null)
+        <x-card class="mb-6" title="Inventory">
+            <p class="text-sm text-gray-600 dark:text-gray-400">Active variants of published products.</p>
+            <div class="mt-4 flex flex-wrap gap-6">
+                <a href="{{ route('inventory.index', ['status' => 'low']) }}" class="group">
+                    <p class="text-3xl font-semibold text-yellow-600 dark:text-yellow-400">{{ $stock['low'] }}</p>
+                    <p class="text-sm text-gray-500 group-hover:text-indigo-600 dark:text-gray-400">Low stock</p>
+                </a>
+                <a href="{{ route('inventory.index', ['status' => 'out']) }}" class="group">
+                    <p class="text-3xl font-semibold text-red-600 dark:text-red-400">{{ $stock['out'] }}</p>
+                    <p class="text-sm text-gray-500 group-hover:text-indigo-600 dark:text-gray-400">Out of stock</p>
+                </a>
+            </div>
+        </x-card>
+    @endif
+
     @if ($stats['customers_total'] !== null || $stats['projects_total'] !== null)
     {{-- Stat cards --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -50,8 +50,9 @@ class StaffRolesTest extends TestCase
     {
         $this->seedRoles();
 
-        // product-manager gained the catalog permissions in Phase 2 (CatalogPermissionsTest).
-        foreach (['inventory-manager', 'order-manager', 'support', 'marketing'] as $name) {
+        // product-manager gained the catalog permissions in Phase 2 (CatalogPermissionsTest),
+        // inventory-manager the inventory permissions in Phase 3 (InventoryPermissionsTest).
+        foreach (['order-manager', 'support', 'marketing'] as $name) {
             $this->assertSame(['dashboard.view'], Role::findByName($name)->permissions->pluck('name')->all());
         }
     }

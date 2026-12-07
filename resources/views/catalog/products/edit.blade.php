@@ -91,6 +91,9 @@
                             <th class="px-3 py-2 text-right">Price</th>
                             <th class="px-3 py-2 text-right">MRP</th>
                             <th class="px-3 py-2 text-right">Weight</th>
+                            @if ($stockByVariant !== null)
+                                <th class="px-3 py-2 text-right">Available</th>
+                            @endif
                             <th class="px-3 py-2">Status</th>
                             <th class="px-3 py-2"></th>
                         </tr>
@@ -103,6 +106,11 @@
                                 <td class="px-3 py-2 text-right whitespace-nowrap">{{ $money::format($variant->price) }}</td>
                                 <td class="px-3 py-2 text-right whitespace-nowrap">{{ $money::format($variant->mrp) }}</td>
                                 <td class="px-3 py-2 text-right">{{ $variant->weight_grams !== null ? $variant->weight_grams.' g' : '—' }}</td>
+                                @if ($stockByVariant !== null)
+                                    <td class="px-3 py-2 text-right">
+                                        <a href="{{ route('inventory.variants.show', $variant) }}" class="text-indigo-600 hover:text-indigo-500 dark:text-indigo-400" title="On hand {{ $stockByVariant[$variant->id]['on_hand'] ?? 0 }}">{{ $stockByVariant[$variant->id]['available'] ?? 0 }}</a>
+                                    </td>
+                                @endif
                                 <td class="px-3 py-2"><x-badge :color="$variant->is_active ? 'green' : 'gray'">{{ $variant->is_active ? 'Active' : 'Inactive' }}</x-badge></td>
                                 <td class="px-3 py-2 text-right">
                                     @can('update', $product)

@@ -73,10 +73,25 @@ class RolePermissionSeeder extends Seeder
         ],
     ];
 
+    /** Phase 3: inventory. */
+    public const INVENTORY_PERMISSIONS = [
+        'inventory' => ['view', 'adjust'],
+    ];
+
+    /**
+     * Inventory managers keep stock counts right. Product managers see stock levels next
+     * to the variants they manage, but do not change them (decision A15).
+     */
+    public const INVENTORY_ROLE_PERMISSIONS = [
+        'inventory-manager' => ['inventory.view', 'inventory.adjust'],
+        'product-manager' => ['inventory.view'],
+    ];
+
     public function run(): void
     {
         $this->grant(self::CORE_PERMISSIONS, self::CORE_ROLE_PERMISSIONS);
         $this->grant(self::CATALOG_PERMISSIONS, self::CATALOG_ROLE_PERMISSIONS);
+        $this->grant(self::INVENTORY_PERMISSIONS, self::INVENTORY_ROLE_PERMISSIONS);
     }
 
     /**

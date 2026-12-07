@@ -21,6 +21,7 @@ class MigrationsOnMySqlTest extends MySqlTestCase
             'users', 'shopper_accounts', 'shopper_password_reset_tokens', 'settings', 'personal_access_tokens',
             'hsn_codes', 'categories', 'brands', 'attributes', 'attribute_values',
             'products', 'product_variants', 'variant_attribute_values', 'product_images',
+            'warehouses', 'inventories', 'stock_movements',
         ] as $table) {
             $this->assertTrue(Schema::hasTable($table), "Missing table {$table}");
         }

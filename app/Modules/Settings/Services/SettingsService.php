@@ -36,6 +36,14 @@ class SettingsService
     }
 
     /**
+     * Forget the cached settings, for example after a migration adds new keys.
+     */
+    public function flush(): void
+    {
+        Cache::forget(self::CACHE_KEY);
+    }
+
+    /**
      * Grouped raw models for the settings screens.
      */
     public function grouped(): Collection
@@ -54,7 +62,7 @@ class SettingsService
             ]);
         }
 
-        Cache::forget(self::CACHE_KEY);
+        $this->flush();
 
         activity('settings')
             ->causedBy(auth()->user())

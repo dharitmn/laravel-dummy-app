@@ -69,6 +69,18 @@
                     </x-nav-link>
                 @endcan
             </x-nav-group>
+            <x-nav-group title="Inventory">
+                @can('inventory.view')
+                    <x-nav-link :href="route('inventory.index')" :active="request()->routeIs('inventory.index', 'inventory.variants.*')">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" /></svg>
+                        Stock levels
+                    </x-nav-link>
+                    <x-nav-link :href="route('inventory.movements.index')" :active="request()->routeIs('inventory.movements.*')">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+                        Stock movements
+                    </x-nav-link>
+                @endcan
+            </x-nav-group>
             {{-- CRM links stay until the CRM web retirement in Phase 5 (decision D1). --}}
             <x-nav-group title="CRM">
                 @can('customers.view')
