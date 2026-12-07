@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\RolePermission\Policies;
 
 use App\Models\User;
+use App\Modules\RolePermission\Enums\StaffRole;
 use Spatie\Permission\Models\Role;
 
 class RolePolicy
@@ -26,14 +27,14 @@ class RolePolicy
 
     public function update(User $user, Role $role): bool
     {
-        // The admin role is the root of the permission system; keep it intact.
-        return $user->can('roles.update') && $role->name !== 'admin';
+        // Super-admin and admin are the root of the permission system; keep them intact.
+        return $user->can('roles.update') && ! StaffRole::isProtectedName($role->name);
     }
 
     public function delete(User $user, Role $role): bool
     {
         return $user->can('roles.delete')
-            && $role->name !== 'admin'
+            && ! StaffRole::isProtectedName($role->name)
             && $role->users()->count() === 0;
     }
 }

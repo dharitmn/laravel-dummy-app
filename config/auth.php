@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Account\Models\ShopperAccount;
 
 return [
 
@@ -38,9 +39,17 @@ return [
     */
 
     'guards' => [
+        // Staff and admins (App\Models\User).
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+        ],
+
+        // E-commerce shoppers on the storefront website (decision D2). The mobile
+        // app authenticates shoppers with Sanctum tokens instead.
+        'customer' => [
+            'driver' => 'session',
+            'provider' => 'shopper_accounts',
         ],
     ],
 
@@ -65,6 +74,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'shopper_accounts' => [
+            'driver' => 'eloquent',
+            'model' => ShopperAccount::class,
         ],
 
         // 'users' => [
@@ -99,6 +113,13 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+
+        'shopper_accounts' => [
+            'provider' => 'shopper_accounts',
+            'table' => 'shopper_password_reset_tokens',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
     ],
 
     /*
@@ -113,5 +134,21 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+
+    /*
+    |--------------------------------------------------------------------------
+    | API token lifetimes
+    |--------------------------------------------------------------------------
+    |
+    | Sanctum tokens are issued per audience (App\Modules\Shared\Enums\TokenAudience)
+    | with an ability matching the audience and these lifetimes in days.
+    | Expired tokens are pruned daily (routes/console.php).
+    |
+    */
+
+    'api_tokens' => [
+        'staff_expiration_days' => (int) env('STAFF_TOKEN_EXPIRATION_DAYS', 30),
+        'shopper_expiration_days' => (int) env('SHOPPER_TOKEN_EXPIRATION_DAYS', 60),
+    ],
 
 ];

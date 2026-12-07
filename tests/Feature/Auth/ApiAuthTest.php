@@ -55,7 +55,7 @@ class ApiAuthTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user, 'sanctum')
+        $this->actingAsStaffToken($user)
             ->getJson('/api/v1/auth/me')
             ->assertOk()
             ->assertJsonPath('data.user.uuid', $user->uuid);

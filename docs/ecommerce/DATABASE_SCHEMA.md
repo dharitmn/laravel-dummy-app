@@ -75,8 +75,40 @@ remove its projects. CRM rows are therefore never hard-deleted (D1).
 | group | string(50) | indexed |
 | type | string(20) | `string`, `boolean`, ... |
 
-Seeded keys today: `app.name`, `app.timezone` (UTC), `app.currency` (USD),
-`notifications.email_enabled`, `notifications.push_enabled`, `projects.default_priority`.
+Seeded keys (`database/seeders/SettingsSeeder.php`, defaults applied to existing
+databases by migration `2026_12_07_100003`):
+
+| Key | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `app.name`, `app.timezone` | string | app name, `UTC` | |
+| `app.currency` | string | `INR` | switched from the old `USD` default (D3) |
+| `notifications.email_enabled`, `notifications.push_enabled` | boolean | on | |
+| `projects.default_priority` | string | `medium` | CRM |
+| `store.legal_name` | string | empty | seller name on invoices |
+| `store.gstin` | string | empty | seller GSTIN; validated against `config('india.gstin_pattern')` |
+| `store.state_code` | string | empty | seller GST state code from `config('india.gst_states')`; must match the GSTIN's first two digits |
+| `tax.prices_include_gst` | boolean | on | catalogue prices include GST (A12) |
+| `tax.shipping_gst_rate` | string | empty | GST % on shipping; empty means none (A12) |
+| `payments.cod_enabled` | boolean | on | cash on delivery available |
+| `payments.cod_max_order_value` | string | empty | empty means no limit |
+
+**shopper_accounts** — e-commerce customers (D2). Built in Phase 1.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique |
+| name | string | |
+| email | string | unique, stored lower case |
+| phone | string(20) | nullable, indexed |
+| email_verified_at | timestamp | nullable |
+| password | string | hashed |
+| is_active | boolean | default true, indexed |
+| last_login_at | timestamp | nullable |
+| remember_token, timestamps, deleted_at | | soft deletes |
+
+**shopper_password_reset_tokens** — `email` primary, `token`, `created_at`. Separate from
+the staff `password_reset_tokens` so staff and shopper resets never share rows.
 
 ### Framework and package tables
 
@@ -98,35 +130,25 @@ Seeded keys today: `app.name`, `app.timezone` (UTC), `app.currency` (USD),
 - `database/migrations/2026_08_05_100005_seed_baseline_data.php` seeds roles, permissions,
   settings and an admin user (`admin@example.com`) so a first boot is usable. This
   migration also runs on every phone (see `KNOWN_ISSUES.md` K3).
+  Since Phase 1 it skips the admin user when running inside the NativePHP shell.
 - `database/seeders/RolePermissionSeeder.php` defines permissions for `dashboard`, `users`,
-  `roles`, `customers`, `projects`, `settings`, `activity` and the roles admin, manager, staff.
+  `roles`, `customers`, `projects`, `settings`, `activity` and the staff roles
+  (`App\Modules\RolePermission\Enums\StaffRole`): super-admin and admin (all permissions),
+  manager, staff, and the commerce roles product-manager, inventory-manager,
+  order-manager, support, marketing (dashboard only until their phases). Migration
+  `2026_12_07_100002` applies it to existing databases. Re-running the seeder resets the
+  seeded roles to their defined permissions.
 
 ## Part 2 — Proposed e-commerce schema (not built)
 
 The phase that creates each group is shown in brackets. Column lists show the important
 columns and constraints; every table also has `id` and timestamps.
 
-### Settings to add [Phase 1]
-
-New keys in the existing `settings` table, editable in the admin (D3, D6):
-
-| Key | Example | Purpose |
-| --- | --- | --- |
-| `app.currency` | `INR` | changed from `USD` only if still the old default |
-| `store.legal_name` | | seller name on invoices |
-| `store.gstin` | 15-character GSTIN | seller GST registration |
-| `store.state` / `store.state_code` | Gujarat / `24` | seller state for CGST+SGST vs IGST |
-| `tax.prices_include_gst` | true or false | whether catalogue prices include GST |
-| `tax.shipping_gst_rate` | `18.00` | GST rate for shipping charges, if charged |
-| `payments.cod_enabled`, `payments.cod_max_order_value` | | cash on delivery rules |
-
-### Shopper accounts [Phase 1] (D2)
+### Shopper addresses [Phase 4] (D2, D6)
 
 | Table | Key columns and constraints |
 | --- | --- |
-| shopper_accounts | uuid unique, name, email unique, phone nullable indexed, password, email_verified_at, is_active, last_login_at, remember_token, soft deletes |
-| shopper_password_reset_tokens | email primary, token, created_at (separate from staff resets) |
-| shopper_addresses [Phase 4] | shopper_account_id FK, label, recipient_name, phone, line1, line2, landmark, city, state, state_code (GST state code), postal_code, country default `IN`, gstin nullable, is_default_shipping, is_default_billing, soft deletes |
+| shopper_addresses | shopper_account_id FK, label, recipient_name, phone, line1, line2, landmark, city, state_code (GST state code from `config('india.gst_states')`), postal_code, country default `IN`, gstin nullable, is_default_shipping, is_default_billing, soft deletes |
 
 ### Catalog [Phase 2]
 

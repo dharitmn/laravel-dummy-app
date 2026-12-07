@@ -11,6 +11,21 @@ use Illuminate\Database\Eloquent\Model;
 class Setting extends Model
 {
     /**
+     * Human label for the settings screen, for example "store.gstin" -> "GSTIN".
+     */
+    public function label(): string
+    {
+        $words = explode('_', str($this->key)->after('.')->toString());
+
+        $words = array_map(fn (string $word) => match ($word) {
+            'gst', 'gstin', 'cod' => strtoupper($word),
+            default => $word,
+        }, $words);
+
+        return ucfirst(implode(' ', $words));
+    }
+
+    /**
      * Cast the raw string value according to the declared type.
      */
     public function typedValue(): mixed

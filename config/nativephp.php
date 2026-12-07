@@ -226,13 +226,20 @@ return [
     |
     */
 
+    // The phone never needs server credentials: it talks to the server only
+    // through the HTTP API (MOBILE_API_BASE_URL). Payment keys stay server-side;
+    // the app receives anything it needs (such as a Razorpay key ID) from the API.
     'cleanup_env_keys' => [
         'AWS_*',
         'GITHUB_*',
         'DO_SPACES_*',
         '*_SECRET',
-        'DB_PASSWORD',
+        '*_PASSWORD',
+        '*_TOKEN',
         'DB_USERNAME',
+        'MAIL_USERNAME',
+        'STRIPE_*',
+        'RAZORPAY_*',
     ],
 
     /*

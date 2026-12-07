@@ -19,6 +19,13 @@ trait SeedsRolesAndPermissions
         return User::factory()->create()->syncRoles('admin');
     }
 
+    protected function superAdmin(): User
+    {
+        $this->seedRoles();
+
+        return User::factory()->create()->syncRoles('super-admin');
+    }
+
     protected function staff(): User
     {
         $this->seedRoles();

@@ -10,11 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Project continuity documentation: `CLAUDE.md` and `docs/ecommerce/` (overview, architecture, database schema, API, status, decisions, known issues, next steps).
 - Laravel Telescope for local development (never registered inside the mobile app).
+- Shopper accounts with their own login: `POST /api/v1/register`, `/login`, `/logout`, `GET /api/v1/me`.
+- Staff API under `/api/v1/admin` (legacy `/api/v1` paths still work for installed apps).
+- Staff roles super-admin, product-manager, inventory-manager, order-manager, support, marketing; `php artisan staff:grant-super-admin`.
+- Store settings for India: INR, seller GSTIN and GST state, GST and cash-on-delivery options.
+- MySQL test suite (`composer test-mysql`).
 
 ### Changed
 - Upgraded to NativePHP Mobile 4.6.1 with PHP `^8.4`; the app boots in WebView mode at `/mobile/dashboard`.
 - Dependencies updated within constraints (Laravel 13.39, Livewire 4.4.8, Vite 8.3).
 - Mobile login shows the underlying error when `APP_DEBUG` is on.
+- API tokens now carry an audience (staff or shopper) and expire (staff 30 days, shopper 60 days).
+- Default currency is INR.
 
 ### Fixed
 - Mobile app called `127.0.0.1` for the API because the shell overrides `APP_URL`; `MOBILE_API_BASE_URL` is used again.

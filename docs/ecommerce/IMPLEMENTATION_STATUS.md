@@ -2,9 +2,17 @@
 
 Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blocked.
 Only tick an item when the code exists, tests pass and the docs describe it.
-Decision references (D1–D6, A1–A8) point to `DECISIONS.md`.
+Decision references (D1–D6, A1–A12) point to `DECISIONS.md`.
 
-Last updated: 2026-12-07 (Phase 0 complete, Phase 1 ready to start).
+Last updated: 2026-12-07 (Phase 1 complete on branch `feature/ecommerce-phase-1`,
+waiting for owner review before merging into `master`).
+
+## Test suites
+
+| Suite | Command | Status 2026-12-07 |
+| --- | --- | --- |
+| Main (SQLite in memory) | `php artisan test` | 72 passed |
+| MySQL (database `dummy_testing`) | `composer test-mysql` | 3 passed |
 
 ## Existing functionality (pre-transformation, working)
 
@@ -12,13 +20,12 @@ Last updated: 2026-12-07 (Phase 0 complete, Phase 1 ready to start).
 - [x] Dashboard with CRM statistics, recent activity, upcoming deadlines
 - [x] CRM customers: list, search, status filter, create, edit, soft delete (to be retired, D1)
 - [x] CRM projects: list, filters, create, edit, delete, assignee notification (to be retired, D1)
-- [x] Staff users and roles management, permission matrix (admin, manager, staff)
+- [x] Staff users and roles management, permission matrix
 - [x] Notifications (database + mail), header bell
 - [x] Settings (typed key/value)
-- [x] REST API `/api/v1` for the above (Sanctum tokens)
+- [x] Staff REST API (now under `/api/v1/admin`, legacy `/api/v1` until Phase 4)
 - [x] Staff mobile app (NativePHP 4.6.1, WebView boot mode), camera avatar (to be replaced, D4)
 - [x] Laravel Telescope for local development (never registered inside the mobile shell)
-- [x] Test suite: 26 tests passing (SQLite in memory)
 
 ## Phase 0 — Housekeeping and continuity system  `[x] complete 2026-12-07`
 
@@ -31,31 +38,34 @@ Last updated: 2026-12-07 (Phase 0 complete, Phase 1 ready to start).
 - [x] Record owner decisions D1–D6 as Approved, with implementation approaches
 - [x] Update overview, architecture, database schema, API docs and this checklist for D1–D6
 
-## Phase 1 — Foundation  `[ ] ready to start`
+## Phase 1 — Foundation  `[x] complete 2026-12-07, awaiting owner review`
 
 Branch: `feature/ecommerce-phase-1`.
 
-- [ ] 1.1 Staff token abilities and expiry: `staff` ability, per-token expiry, Sanctum
-      `abilities`/`ability` middleware aliases, scheduled `sanctum:prune-expired` (D2, K1)
-- [ ] 1.2 Staff API also served under `/api/v1/admin/*` with `abilities:staff`; staff mobile
-      app `ApiClient` switched to the `/admin` prefix (D4)
-- [ ] 1.3 Account module: `shopper_accounts` and `shopper_password_reset_tokens`
-      migrations, `ShopperAccount` model and factory, `customer` guard, `shopper_accounts`
-      provider and password broker (D2)
-- [ ] 1.4 Shopper API: `POST /register`, `POST /login`, `POST /logout`, `GET /me` with the
-      `shopper` ability, expiry and rate limiting (D2)
-- [ ] 1.5 Separation tests: shopper token rejected on staff routes, staff token rejected on
-      shopper routes, `web` and `customer` sessions isolated (D2)
-- [ ] 1.6 Staff role skeleton: super-admin bypass through `Gate::before`, roles
-      product-manager, inventory-manager, order-manager, support, marketing (permissions
-      added per phase)
-- [ ] 1.7 Store settings: `app.currency` to INR (only if still USD), `store.*` seller and
-      GST settings, `tax.*`, `payments.cod_*` keys; settings page fields (D3, D6)
-- [ ] 1.8 Mobile bundle hardening: add `*_PASSWORD`, `*_TOKEN`, `MAIL_USERNAME`,
-      `STRIPE_*`, `RAZORPAY_*` to `cleanup_env_keys`; stop the baseline seed migration
-      creating an admin user on phones (K2, K3)
-- [ ] 1.9 MySQL test connection and a `mysql` test group for concurrency tests (K13)
-- [ ] 1.10 Docs updated, full test suite green, phase reviewed by the owner
+- [x] 1.1 Staff tokens: `staff` ability, per-token expiry (30 days, configurable), daily
+      `sanctum:prune-expired`; audience middleware (A9) instead of plain Sanctum
+      abilities — `d7e3184`
+- [x] 1.2 Staff API served under `/api/v1/admin/*` and the legacy `/api/v1`; staff app
+      `ApiClient` switched to `/admin`; route file convention (A11) — `d7e3184`
+- [x] 1.3 Account module: `shopper_accounts`, `shopper_password_reset_tokens`,
+      `ShopperAccount` model and factory, `customer` guard, provider and password broker — `b7c3ce3`
+- [x] 1.4 Shopper API: `POST /register`, `POST /login`, `POST /logout`, `GET /me` with the
+      `shopper` ability, 60-day expiry, rate limits — `b7c3ce3`
+- [x] 1.5 Separation tests: tokens, logins and web sessions cannot cross audiences; staff
+      web routes pinned to `auth:web` / `guest:web` — `b7c3ce3`
+- [x] 1.6 Staff roles: super-admin (all permissions, A10), product-manager,
+      inventory-manager, order-manager, support, marketing; super-admin protections;
+      `staff:grant-super-admin` command — `6995c3f`
+- [x] 1.7 Store settings: INR (old USD default migrated), seller GSTIN and state, GST and
+      cash-on-delivery settings with validation; `config/india.php` (A12) — `8b197ff`
+- [x] 1.8 Mobile bundle hardening: secrets stripped from the bundled `.env`; no default
+      admin on phones — `9c341bf`
+- [x] 1.9 MySQL test suite (`phpunit.mysql.xml`, `composer test-mysql`) with a guard that
+      only allows `*_testing` databases — `1d9f7af`, `8eb250f`
+- [x] 1.10 Docs updated; main and MySQL suites green; migrations applied to the local dev
+      database and smoke-tested on `dummy.test` (portal pages, staff API on both
+      prefixes, shopper API guards)
+- [ ] Owner review, then merge `feature/ecommerce-phase-1` into `master` and push
 
 ## Phase 2 — Catalog
 
@@ -66,7 +76,8 @@ Branch: `feature/ecommerce-phase-1`.
       variants and images
 - [ ] Regrouped admin sidebar (Dashboard, Catalog, Sales, Inventory, Payments and
       Fulfilment, Marketing, System); CRM links stay until D1 web retirement
-- [ ] Catalog permissions and policies
+- [ ] Catalog permissions, granted to product-manager; policies
+- [ ] Decide how later phases update role permissions (K19)
 - [ ] Tests: product CRUD, category tree, variant management, HSN assignment
 
 ## Phase 3 — Inventory
@@ -75,18 +86,19 @@ Branch: `feature/ecommerce-phase-1`.
 - [ ] Stock adjustment service with movement ledger
 - [ ] Low-stock alerts
 - [ ] Admin screens: stock levels, adjustments, movements
-- [ ] Tests: adjustments, concurrent stock protection (MySQL group)
+- [ ] Tests: adjustments; concurrent stock protection in the MySQL suite
 
 ## Phase 4 — Commerce engine and customer API
 
 - [ ] Shopper profile and addresses (with GST state code and optional GSTIN)
+- [ ] Shopper password reset endpoints with their own notification (K18)
 - [ ] Cart (guest and shopper, merge on login) and wishlist
 - [ ] GST `TaxService` (CGST+SGST or IGST), flat-rate shipping, coupon engine
 - [ ] Checkout quote and order placement with stock locking and idempotency key
 - [ ] Payment gateway contract; `fake`, `razorpay` and `cod` drivers (Stripe later, D3)
 - [ ] Razorpay order creation, signature verification, webhooks with event ledger, refunds
 - [ ] Order lifecycle, cancellation, returns; shipments
-- [ ] Customer API endpoints (see `API_DOCUMENTATION.md`); unprefixed staff routes removed
+- [ ] Customer API endpoints (see `API_DOCUMENTATION.md`); legacy unprefixed staff routes removed
 - [ ] Tests: cart, coupons, GST calculation (intra and inter state), checkout totals,
       order creation, payment verification, duplicate webhooks, cancellation, refunds,
       data isolation, API auth
@@ -115,11 +127,13 @@ Branch: `feature/ecommerce-phase-1`.
 - [ ] Native EDGE screens: splash, onboarding, auth, home, catalog, product, cart,
       checkout, orders, profile
 - [ ] Offline cart and product cache on device; connectivity handling; deep links
+- [ ] Review bundle exclusions for admin code (K2)
 - [ ] Written evaluation of the secure storage, push and biometrics plugins (D5)
 
 ## Phase 8 — Production readiness
 
 - [ ] Release gate: API tokens stored in secure storage on the device (D5)
+- [ ] Revoke pre-Phase-1 tokens (K1); remove the default admin seed (K17)
 - [ ] Restrict trusted proxies (K4); security review; query optimization
 - [ ] Queue workers, logging, monitoring, backups
 - [ ] Deployment; mobile release builds (`APP_ENV=production`) and store publishing

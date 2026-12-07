@@ -1,36 +1,47 @@
 # Next steps
 
-Last updated: 2026-12-07, end of Phase 0. Rewrite this file at the end of every session.
+Last updated: 2026-12-07, end of Phase 1. Rewrite this file at the end of every session.
 
 ## Current position
 
-- Branch `master` at the latest commit, pushed to `origin`
-  (`https://github.com/dharitmn/laravel-dummy-app.git`). Working tree clean.
-- Phase 0 is complete. All six owner decisions (D1–D6) are **Approved** in `DECISIONS.md`.
-- Phase 1 has not started. The owner asked to review the updated documentation and
-  checklist before Phase 1 begins.
-- `origin/upgrade/nativephp-mobile-v4` is stale at `4f4a101`; everything is in `master`.
-  Delete that remote branch only with owner approval.
-- A clone made from the old `dharititcc` URL still works through GitHub redirects; update
-  it with `git remote set-url origin https://github.com/dharitmn/laravel-dummy-app.git`.
+- Phase 1 is complete on branch `feature/ecommerce-phase-1`, pushed to `origin`
+  (`https://github.com/dharitmn/laravel-dummy-app.git`). `master` does not contain it yet.
+- Main suite: 72 tests passing. MySQL suite: 3 tests passing.
+- The local dev database `dummy` has the Phase 1 migrations applied; CRM data untouched
+  (26 customers, 38 projects at the time).
+- The owner reviews Phase 1 before it is merged and before Phase 2 starts.
 
-## Next task — start Phase 1 after the owner's go-ahead
+## Next task 1 — owner review of Phase 1 (blocking)
 
-1. Create the branch: `git checkout -b feature/ecommerce-phase-1 master`.
-2. Do **task 1.1, staff token abilities and expiry**, first. It touches only existing code:
-   - `app/Modules/Auth/Services/AuthService.php`: create staff tokens with the `staff`
-     ability and an expiry (for example 30 days, from config, not hardcoded).
-   - `bootstrap/app.php`: register Sanctum middleware aliases `abilities`
-     (`Laravel\Sanctum\Http\Middleware\CheckAbilities`) and `ability`
-     (`Laravel\Sanctum\Http\Middleware\CheckForAnyAbility`).
-   - Staff API route groups in each module's `routes/api.php`: add `abilities:staff`.
-     Existing tokens with ability `*` still pass.
-   - Tests that call `Sanctum::actingAs($user)` must pass `['staff']`.
-   - `routes/console.php`: schedule `sanctum:prune-expired`.
-   - Run `php artisan test`. Update `API_DOCUMENTATION.md`, `KNOWN_ISSUES.md` (K1) and
-     `IMPLEMENTATION_STATUS.md`.
-3. Continue with tasks 1.2 to 1.10 in `IMPLEMENTATION_STATUS.md`, committing after each
-   task with its tests.
+Show the owner the Phase 1 summary in `CHANGELOG.md` and the new decisions A9–A12 in
+`DECISIONS.md`. After approval:
+
+```bash
+git checkout master
+git merge --ff-only feature/ecommerce-phase-1
+git push origin master
+```
+
+Then grant the first super-admin on each server environment:
+
+```bash
+php artisan staff:grant-super-admin owner@example.com
+```
+
+## Next task 2 — start Phase 2 (catalog) on a new branch
+
+1. `git checkout -b feature/ecommerce-phase-2 master`
+2. Decide K19 first (whether the role seeder adds or syncs permissions in later phases),
+   because Phase 2 grants catalog permissions to product-manager.
+3. Build in this order, committing each step with tests:
+   1. `hsn_codes` migration, model, admin CRUD (code, description, GST rate) — needed by products.
+   2. `categories` (parent/child) and `brands`.
+   3. `attributes` and `attribute_values`.
+   4. `products`, `product_variants` (SKU, price, MRP), `variant_attribute_values`,
+      `product_images`; publish workflow.
+   5. Catalog permissions (`catalog.*` or per resource) granted to product-manager.
+   6. Regrouped admin sidebar.
+4. Follow the schema in `DATABASE_SCHEMA.md` Part 2 and keep every migration SQLite-safe.
 
 ## Before ending the next session
 
