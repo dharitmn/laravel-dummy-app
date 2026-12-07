@@ -4,6 +4,34 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-07 — Phase 1: foundation (branch `feature/ecommerce-phase-1`)
+
+Commits: `d7e3184` (1.1–1.2), `b7c3ce3` (1.3–1.5), `6995c3f` (1.6), `8b197ff` (1.7),
+`9c341bf` (1.8), `1d9f7af` and `8eb250f` (1.9), plus the docs commit for 1.10.
+
+- **Token audiences.** Staff tokens carry `staff` and expire after 30 days; shopper tokens
+  carry `shopper` and expire after 60 days; expired tokens are pruned daily. A new
+  `audience` middleware checks account model and ability together (A9).
+- **Staff API moved.** Served under `/api/v1/admin`, plus the legacy `/api/v1` until
+  Phase 4. The staff app's `ApiClient` uses `/admin`. API 403s use the standard envelope.
+- **Shoppers.** New Account module with `shopper_accounts`, its own password reset table,
+  `customer` guard and broker. Shopper API: register, login, logout, me. Staff web routes
+  now name their guard (`auth:web`).
+- **Roles.** super-admin (all permissions, protected, A10), product-manager,
+  inventory-manager, order-manager, support, marketing. `staff:grant-super-admin` command.
+- **Settings.** INR default (old USD default migrated), seller GSTIN and state, GST and
+  cash-on-delivery settings with validation; `config/india.php` with GST state codes (A12).
+- **Mobile bundle.** Passwords, tokens and payment keys stripped from the bundled `.env`;
+  phones no longer get the default admin account (K3 resolved).
+- **Tests.** Main suite 26 → 72 tests. New MySQL suite (`composer test-mysql`, 3 tests)
+  with a guard that only allows `*_testing` databases (K13 resolved).
+- **Local dev database.** Applied the three new migrations to `dummy`; CRM data untouched.
+  Smoke-tested portal pages, staff API on both prefixes and shopper API guards on `dummy.test`.
+- **New known issues.** K17 (default admin on fresh server installs), K18 (shopper reset
+  not wired), K19 (role seeder resets seeded roles), K20 (artisan test exit code with a
+  custom config). K1 and K2 narrowed.
+- **Waiting for the owner.** Review, then merge into `master`.
+
 ## 2026-12-07 — Phase 0: owner decisions recorded
 
 - Recorded owner decisions D1–D6 as Approved in `DECISIONS.md`, each with an

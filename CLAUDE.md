@@ -81,6 +81,13 @@ Before ending a development session:
 - Module routes are registered by an explicit list in
   `app/Providers/ModuleServiceProvider.php` (no filesystem globbing: it fails on device).
   A new module must be added to that list.
+- API route files: `routes/api.php` is the **staff** API (mounted under `/api/v1/admin`),
+  `routes/customer-api.php` is the **shopper** API (mounted under `/api/v1`). Never add the
+  `api/v1` prefix inside the file. Protect groups with `auth:sanctum` plus
+  `audience:staff` or `audience:shopper`. Staff web routes use `auth:web`, never bare `auth`.
+- Staff are `App\Models\User` with Spatie roles (`StaffRole` enum). Shoppers are
+  `App\Modules\Account\Models\ShopperAccount` and never get roles; protect their data with
+  ownership checks.
 - Permissions are named `resource.action` (for example `customers.view`) and seeded in
   `database/seeders/RolePermissionSeeder.php`. Check them in policies, not only in views.
 - Public identifiers are UUIDs (`HasUuid` trait). Money columns are `decimal`.
@@ -95,8 +102,10 @@ Before ending a development session:
 composer install
 npm install
 php artisan migrate
-php artisan test
+php artisan test            # main suite, SQLite in memory
+composer test-mysql         # locking/concurrency suite, needs an empty MySQL database "dummy_testing"
 npm run build
+php artisan staff:grant-super-admin you@example.com   # first super-admin on a new server
 ```
 
 Mobile builds and device steps are in `README.md` and `docs/ecommerce/KNOWN_ISSUES.md`.

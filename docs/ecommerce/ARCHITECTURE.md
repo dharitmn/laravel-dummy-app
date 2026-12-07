@@ -26,20 +26,31 @@ app/Modules/<Module>/
 
 `app/Providers/ModuleServiceProvider.php` loads each module's route files from an
 **explicit list** of module names and registers policies. Filesystem globbing is avoided
-because `glob()` fails inside the NativePHP runtime on Android.
+because `glob()` fails inside the NativePHP runtime on Android. Route files (A11):
+
+| File | Meaning | Mounted at | Route names |
+| --- | --- | --- | --- |
+| `routes/web.php` | Blade/Livewire pages | as written (staff routes use `auth:web`) | as written |
+| `routes/mobile.php` | staff mobile Blade screens | as written | `mobile.*` |
+| `routes/api.php` | staff API | `/api/v1/admin` and legacy `/api/v1` (until Phase 4) | `api.admin.*`, `api.*` |
+| `routes/customer-api.php` | shopper API | `/api/v1` | `api.shop.*` |
+
+The provider adds the prefix, the name prefix and the `api` middleware group; API route
+files must not add `api/v1` themselves.
 
 | Module | Responsibility |
 | --- | --- |
-| Auth | Web login, password reset, email verification, API token login, failed-login activity log |
+| Account | `ShopperAccount` model, shopper registration and token login API (Phase 1) |
+| Auth | Staff web login, password reset, email verification, staff API token login, failed-login activity log |
 | User | Staff user management, staff profile, push token storage |
-| RolePermission | Roles and permissions (Spatie), protected `admin` role |
+| RolePermission | Roles and permissions (Spatie), `StaffRole` enum, protected `super-admin` and `admin` roles |
 | Settings | Typed key/value settings with caching (`SettingsService`) |
 | Notification | Database + mail notifications, header bell, API |
 | Dashboard | CRM statistics, recent activity, upcoming deadlines |
 | Customer | CRM leads/accounts (not shoppers). To be retired (D1) |
 | Project | CRM projects linked to CRM customers. To be retired (D1) |
 | Mobile | Staff mobile app screens (Blade in WebView) and `ApiClient`. To be replaced (D4) |
-| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository` |
+| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository`, `TokenAudience` enum, `EnsureTokenAudience` middleware (alias `audience`) |
 
 Other application code: `app/Livewire/` (CustomersTable, ProjectsTable, UsersTable,
 NotificationBell, Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
@@ -49,20 +60,38 @@ NotificationBell, Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.p
 
 - **Web portal:** session guard `web` → module Web controller or Livewire component →
   Service → Eloquent. Authorization via policies and `permission:` route middleware.
-- **API:** `auth:sanctum` bearer token → module Api controller → same Service →
-  API Resource wrapped in the `ApiResponses` envelope.
+- **Staff API:** `/api/v1/admin/*`, `auth:sanctum` + `audience:staff` → module Api
+  controller → same Service → API Resource wrapped in the `ApiResponses` envelope.
+- **Shopper API:** `/api/v1/*`, `auth:sanctum` + `audience:shopper` where login is needed.
 - **Staff mobile app:** the NativePHP shell runs a full copy of this Laravel app on the
   phone with its own SQLite database. Screens under `/mobile/*` are Blade pages in a
-  WebView. Data comes from the central server through `App\Modules\Mobile\Support\ApiClient`
-  over HTTP, using the token kept in the on-device session.
+  WebView. Data comes from the central server's staff API (`/api/v1/admin`) through
+  `App\Modules\Mobile\Support\ApiClient` over HTTP, using the token kept in the on-device
+  session.
 
-### Authentication and authorization
+### Authentication and authorization (since Phase 1)
 
-- One guard: `web` (session), provider `users`.
-- Sanctum tokens: no abilities, no expiry (`config/sanctum.php` expiration `null`).
-- Roles: `admin` (all permissions), `manager`, `staff`. Permissions use `resource.action`.
+| | Staff | Shoppers |
+| --- | --- | --- |
+| Model, table | `App\Models\User`, `users` | `App\Modules\Account\Models\ShopperAccount`, `shopper_accounts` |
+| Web guard | `web` (session) | `customer` (session; storefront arrives in Phase 6) |
+| Password broker | `users` → `password_reset_tokens` | `shopper_accounts` → `shopper_password_reset_tokens` |
+| API token ability, lifetime | `staff`, 30 days | `shopper`, 60 days |
+| API route guard | `auth:sanctum` + `audience:staff` | `auth:sanctum` + `audience:shopper` |
+| Authorization | Spatie roles and permissions, policies | ownership (no roles) |
+
+- `audience` checks the account model and the token ability together (A9).
+- Token lifetimes: `config/auth.php` `api_tokens`. Expired tokens are pruned daily
+  (`routes/console.php`).
+- Staff roles (`StaffRole` enum): super-admin and admin (all permissions), manager, staff,
+  product-manager, inventory-manager, order-manager, support, marketing. Only a
+  super-admin grants super-admin or manages super-admin users (A10). First super-admin:
+  `php artisan staff:grant-super-admin {email}`.
 - Staff may update only projects assigned to them (`ProjectPolicy`).
-- Rate limiters: `api` and `login` (`AppServiceProvider`).
+- Rate limiters (`AppServiceProvider`): `api`, `login` (per email and IP), `register`
+  (per IP).
+- India store settings (currency, seller GSTIN and state, GST and cash-on-delivery rules)
+  live in `settings`; GST state codes in `config/india.php`.
 
 ### Frontend
 
@@ -125,7 +154,7 @@ Follow the existing `app/Modules/<Module>` layout:
 | Review | Product reviews and ratings |
 | Storefront | Customer-facing website pages and layout |
 
-### Identity and separation (D2)
+### Identity and separation (D2) — built in Phase 1, see section 1
 
 | Audience | Model and table | Web guard | API token | Authorization |
 | --- | --- | --- | --- | --- |
@@ -137,9 +166,9 @@ Follow the existing `app/Modules/<Module>` layout:
   login is needed.
 - Separate password brokers and reset tables. A session on one guard grants nothing on
   the other.
-- Planned staff roles: super-admin (bypass through a single `Gate::before` rule), admin,
-  product-manager, inventory-manager, order-manager, support, marketing. Permissions are
-  added module by module in `resource.action` form.
+- Staff roles exist since Phase 1 (super-admin as an all-permissions role, A10). Each
+  later phase adds its module's permissions in `resource.action` form and grants them to
+  the matching commerce role.
 
 ### Payments (D3)
 

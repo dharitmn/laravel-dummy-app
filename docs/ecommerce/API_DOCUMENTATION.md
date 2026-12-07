@@ -1,9 +1,10 @@
 # API documentation
 
 Base path: `/api/v1`. Authentication: Sanctum bearer token
-(`Authorization: Bearer <token>`). Request and response bodies are JSON.
+(`Authorization: Bearer <token>`). Request and response bodies are JSON; send
+`Accept: application/json`.
 
-## Response envelope (existing, `App\Modules\Shared\Concerns\ApiResponses`)
+## Response envelope (`App\Modules\Shared\Concerns\ApiResponses`)
 
 Success:
 
@@ -14,67 +15,117 @@ Success:
 Paginated success adds `meta` with `current_page`, `last_page`, `per_page` and `total`.
 There is no `links` block.
 
-Error:
+Errors:
+
+| Status | Body |
+| --- | --- |
+| 401 | `{ "success": false, "message": "Unauthenticated.", "errors": null }` |
+| 403 | `{ "success": false, "message": "<reason>", "errors": null }` |
+| 404 | `{ "success": false, "message": "Resource not found.", "errors": null }` |
+| 422 | Laravel validation format: `{ "message": "...", "errors": { "field": ["..."] } }` |
+
+## Tokens and audiences (built in Phase 1)
+
+| Audience | Issued by | Token ability | Lifetime (config) | Route guard |
+| --- | --- | --- | --- | --- |
+| Staff (`App\Models\User`) | `POST /api/v1/admin/auth/login` | `staff` | `auth.api_tokens.staff_expiration_days`, default 30, env `STAFF_TOKEN_EXPIRATION_DAYS` | `auth:sanctum` + `audience:staff` |
+| Shopper (`ShopperAccount`) | `POST /api/v1/register`, `POST /api/v1/login` | `shopper` | `auth.api_tokens.shopper_expiration_days`, default 60, env `SHOPPER_TOKEN_EXPIRATION_DAYS` | `auth:sanctum` + `audience:shopper` |
+
+- The audience check requires both the right account model and the right ability. A token
+  from the other audience gets **403**. An expired token gets **401**.
+- Tokens issued before Phase 1 have the wildcard ability `*` and no expiry; they keep
+  working for their own account type (see `KNOWN_ISSUES.md` K1).
+- Logging in again with the same `device_name` replaces that device's token.
+- Expired tokens are deleted daily by `sanctum:prune-expired --hours=24`.
+
+## Part 1 — Staff API (built)
+
+Served under **`/api/v1/admin`** (route names `api.admin.*`). Until Phase 4 the same
+routes are also served at the legacy unprefixed `/api/v1` paths (route names `api.*`)
+for staff app builds already installed on phones. The current staff app uses `/admin`.
+All except login and forgot-password require a staff token. Rate limiters: `login` (5 per
+minute per email and IP) on login, `6,1` on forgot-password, `api` overall.
+
+| Method | Path (after `/api/v1/admin`) | Name | Permission / notes |
+| --- | --- | --- | --- |
+| POST | /auth/login | auth.login | email, password, device_name. Returns `{user, token}`. Inactive users rejected |
+| POST | /auth/forgot-password | auth.forgot-password | sends a staff reset link |
+| POST | /auth/logout | auth.logout | revokes the current token |
+| GET | /auth/me | auth.me | current user with roles and permissions |
+| GET | /dashboard | dashboard | `dashboard.view` |
+| GET, POST | /customers | customers.index / store | CRM. `customers.view` / `customers.create`. Query: search, status, per_page |
+| GET, PUT/PATCH, DELETE | /customers/{uuid} | customers.show / update / destroy | CRM. `customers.*`. Soft delete |
+| GET, POST | /projects | projects.index / store | CRM. `projects.view` / `projects.create`. Query: search, status, priority, customer, mine |
+| GET, PUT/PATCH, DELETE | /projects/{uuid} | projects.show / update / destroy | CRM. Staff may update only assigned projects |
+| GET | /notifications | notifications.index | own notifications |
+| GET | /notifications/unread-count | notifications.unread-count | |
+| PATCH | /notifications/{id}/read | notifications.read | |
+| POST | /notifications/read-all | notifications.read-all | |
+| DELETE | /notifications/{id} | notifications.destroy | |
+| GET | /permissions | permissions.index | `roles.view` |
+| GET, POST | /roles | roles.index / store | `roles.*` |
+| GET, PUT/PATCH, DELETE | /roles/{role} | roles.show / update / destroy | `super-admin` and `admin` roles cannot be changed or deleted |
+| GET, POST | /users | users.index / store | `users.*`. Only a super-admin may grant `super-admin` |
+| GET, PUT/PATCH, DELETE | /users/{user} | users.show / update / destroy | cannot delete self; only a super-admin may edit or delete a super-admin |
+| POST | /profile | profile.update | own staff profile (multipart avatar) |
+| PUT | /profile/password | profile.password | |
+| POST | /profile/fcm-token | profile.fcm-token | stores device push token |
+| GET, PUT | /settings | settings.index / update | `settings.view` / `settings.update`. Store, tax and payment keys are validated (GSTIN format, state code, non-negative numbers) |
+
+Planned: **Phase 4** removes the legacy unprefixed mount. **Phase 7** switches off the CRM
+endpoints with `crm.api_enabled=false` (D1).
+
+## Part 2 — Shopper API
+
+Route file: `app/Modules/Account/routes/customer-api.php`, mounted under `/api/v1`, route
+names `api.shop.*`.
+
+### Built in Phase 1
+
+**POST /api/v1/register** — public, rate limit `register` (5 per minute per IP)
 
 ```json
-{ "success": false, "message": "What went wrong", "errors": { "field": ["..."] } }
+{
+  "name": "Asha Patel",
+  "email": "asha@example.com",
+  "phone": "9876543210",
+  "password": "secret-pass-123",
+  "password_confirmation": "secret-pass-123",
+  "device_name": "pixel-9"
+}
 ```
 
-Unauthenticated API requests return 401 with `"message": "Unauthenticated."`.
-Unknown API resources return 404 with `"message": "Resource not found."`.
+Rules: name required (max 120); email required, unique among shoppers, stored lower case;
+phone optional (max 20); password confirmed, `Password::defaults()` (min 8; production
+adds letters, mixed case, numbers, uncompromised); device_name required (max 100).
 
-## Part 1 — Existing staff endpoints (verified with `php artisan route:list --path=api/v1`)
+Response **201**:
 
-These serve the **staff** mobile app and integrations. All except login and
-forgot-password require `auth:sanctum`. Rate limiters: `login` on login, `6,1` on
-forgot-password, `api` overall.
+```json
+{
+  "success": true,
+  "message": "Account created.",
+  "data": {
+    "account": { "uuid": "…", "name": "Asha Patel", "email": "asha@example.com", "phone": "9876543210", "email_verified": false, "created_at": "2026-12-07T10:00:00+00:00" },
+    "token": "1|…"
+  }
+}
+```
 
-| Method | Path | Name | Permission / notes |
-| --- | --- | --- | --- |
-| POST | /auth/login | api.auth.login | email, password, device_name. Returns a token. Inactive users rejected |
-| POST | /auth/forgot-password | api.auth.forgot-password | sends reset link |
-| POST | /auth/logout | api.auth.logout | revokes current token |
-| GET | /auth/me | api.auth.me | current user with roles and permissions |
-| GET | /dashboard | api.dashboard | `dashboard.view` |
-| GET, POST | /customers | api.customers.index / store | CRM. `customers.view` / `customers.create`. Query: search, status, per_page |
-| GET, PUT/PATCH, DELETE | /customers/{uuid} | api.customers.show / update / destroy | CRM. `customers.*`. Soft delete |
-| GET, POST | /projects | api.projects.index / store | CRM. `projects.view` / `projects.create`. Query: search, status, priority, customer, mine |
-| GET, PUT/PATCH, DELETE | /projects/{uuid} | api.projects.show / update / destroy | CRM. Staff may update only assigned projects |
-| GET | /notifications | api.notifications.index | own notifications |
-| GET | /notifications/unread-count | api.notifications.unread-count | |
-| PATCH | /notifications/{id}/read | api.notifications.read | |
-| POST | /notifications/read-all | api.notifications.read-all | |
-| DELETE | /notifications/{id} | api.notifications.destroy | |
-| GET | /permissions | api.permissions.index | `roles.view` |
-| GET, POST | /roles | api.roles.index / store | `roles.*` |
-| GET, PUT/PATCH, DELETE | /roles/{role} | api.roles.show / update / destroy | `admin` role cannot be changed |
-| GET, POST | /users | api.users.index / store | `users.*` |
-| GET, PUT/PATCH, DELETE | /users/{user} | api.users.show / update / destroy | cannot delete self |
-| POST | /profile | api.profile.update | own staff profile |
-| PUT | /profile/password | api.profile.password | |
-| POST | /profile/fcm-token | api.profile.fcm-token | stores device push token |
-| GET, PUT | /settings | api.settings.index / update | `settings.view` / `settings.update` |
+**POST /api/v1/login** — public, rate limit `login`. Body: `email`, `password`,
+`device_name`. Response **200** with the same `data` shape as register. Wrong credentials
+or an inactive account return **422** with an error on `email`. Staff credentials do not
+work here, and shopper credentials do not work on the staff login.
 
-Known gaps: tokens never expire and carry no abilities (`KNOWN_ISSUES.md` K1).
+**POST /api/v1/logout** — shopper token. Revokes the current token. **200**.
 
-### Planned changes to staff endpoints (D2, D4)
+**GET /api/v1/me** — shopper token. Returns `{ "account": { … } }`. **200**.
 
-1. **Phase 1:** every staff endpoint above is also served under `/api/v1/admin/*` with
-   `abilities:staff`. Staff tokens get the `staff` ability and an expiry. The staff mobile
-   app switches to the `/admin` prefix.
-2. **Phase 4:** the unprefixed staff routes are removed so customer routes such as
-   `/api/v1/profile` can use those paths.
-3. **Phase 7:** the CRM endpoints are switched off with `crm.api_enabled=false` (D1).
-
-## Part 2 — Planned customer endpoints (not built)
-
-All customer endpoints that need login require a Sanctum token issued to a
-`ShopperAccount` with the `shopper` ability. A staff token is rejected on these routes,
-and a shopper token is rejected on `/api/v1/admin/*`.
+### Planned (not built)
 
 | Area | Endpoints | Auth | Phase |
 | --- | --- | --- | --- |
-| Shopper auth | POST /register, /login, /logout; GET /me | public, then shopper | 1 |
+| Password reset | POST /forgot-password, /reset-password | public | 4 or 6 |
 | Public catalog | GET /home, /categories, /products, /products/{slug}, /products/search, /banners | none | 4 |
 | Profile | GET, PUT /profile | shopper | 4 |
 | Addresses | GET, POST /addresses; PUT, DELETE /addresses/{id} | shopper, own records only | 4 |
@@ -85,10 +136,8 @@ and a shopper token is rejected on `/api/v1/admin/*`.
 | Payments | POST /payments/intent, /payments/verify | shopper | 4 |
 | Webhooks | POST /payments/webhook/razorpay | Razorpay signature, no token | 4 |
 
-### Planned rules
+Planned rules:
 
-- Login: `POST /login` takes email, password and device_name, and returns a token with the
-  `shopper` ability and an expiry. Rate-limited by email and IP.
 - Every list endpoint paginates with the `meta` block above.
 - Amounts are strings with two decimals in INR (for example `"1499.00"`). The client never
   sends prices or totals; the server recomputes them for every quote and order.

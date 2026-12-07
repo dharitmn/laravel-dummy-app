@@ -33,5 +33,5 @@ Project-wide rules and the session start and end checklists are in
 | Phase | Name | Status |
 | --- | --- | --- |
 | 0 | Housekeeping and continuity system | Done (2026-12-07), decisions D1–D6 approved |
-| 1 | Foundation | Ready to start after owner review |
+| 1 | Foundation | Done on `feature/ecommerce-phase-1` (2026-12-07), awaiting owner review and merge |
 | 2–8 | Catalog through production readiness | Not started |

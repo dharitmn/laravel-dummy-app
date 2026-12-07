@@ -70,14 +70,17 @@ Run the queue worker for mail + notifications: `php artisan queue:work`.
 ### Tests
 
 ```bash
-php artisan test
+php artisan test        # main suite, SQLite in memory
+composer test-mysql     # locking/concurrency suite on MySQL (database dummy_testing)
 ```
 
-26 tests cover web/API auth, customer & project CRUD + policies, validation, UUID binding, notifications and the settings service.
+The main suite (72 tests) covers staff and shopper auth, token audiences, staff roles, store settings, customer and project CRUD with policies, validation, UUID binding, notifications and the settings service. The MySQL suite needs an empty database named `dummy_testing`; it refuses to run against any database whose name does not end in `_testing`.
 
-## API overview (`/api/v1`, Sanctum bearer token)
+## API overview (Sanctum bearer token)
 
-| Endpoint | Notes |
+Staff endpoints live under **`/api/v1/admin`** (also served at the legacy `/api/v1` paths until Phase 4) and need a token with the `staff` ability. Shopper endpoints (`/api/v1/register`, `/login`, `/logout`, `/me`) need a `shopper` token. Full specification: `docs/ecommerce/API_DOCUMENTATION.md`.
+
+| Staff endpoint (prefix `/api/v1/admin`) | Notes |
 | --- | --- |
 | `POST /auth/login` | `{email, password, device_name}` → `{user, token}` (throttled) |
 | `POST /auth/logout` · `GET /auth/me` · `POST /auth/forgot-password` | |

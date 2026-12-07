@@ -197,3 +197,40 @@ courier APIs. Do not hardcode tax rates or shipping charges.
   courier integrations later.
 - GST tax invoices with sequential numbering are planned for Phase 5. Confirm the
   numbering format with the owner's accountant before building it.
+
+## Implementation decisions made during the phases
+
+### A9. One audience middleware instead of plain Sanctum abilities — Approved 2026-12-07 (Phase 1)
+
+API route groups use `audience:staff` or `audience:shopper`
+(`App\Modules\Shared\Http\Middleware\EnsureTokenAudience`). It checks both the account
+model (`User` or `ShopperAccount`) and the token ability. Sanctum's own `abilities`
+middleware checks only the ability, so a token minted with a wrong or wildcard ability
+could cross audiences. Tokens issued before Phase 1 (ability `*`) still pass for their own
+model, so installed staff apps keep working.
+
+### A10. Super-admin is an all-permissions role, not a `Gate::before` bypass — Approved 2026-12-07 (Phase 1)
+
+A `Gate::before` bypass would also skip existing policy rules (no self-deletion, protected
+roles cannot be edited). Instead super-admin holds every permission, and only a
+super-admin can grant super-admin or edit and delete super-admin users. The first
+super-admin is granted with `php artisan staff:grant-super-admin {email}`.
+
+### A11. Route file convention for APIs — Approved 2026-12-07 (Phase 1)
+
+- `app/Modules/<Module>/routes/api.php` is the **staff** API. `ModuleServiceProvider`
+  mounts it under `/api/v1/admin` (route names `api.admin.*`) and, until Phase 4, also at
+  the legacy `/api/v1` (route names `api.*`). Files must not add their own `api/v1` prefix.
+- `app/Modules/<Module>/routes/customer-api.php` is the **shopper** API, mounted under
+  `/api/v1` with route names `api.shop.*`.
+- Staff web routes name their guard explicitly: `auth:web`, `guest:web`.
+
+### A12. Settings defaults for the India launch — Approved 2026-12-07 (Phase 1)
+
+- `tax.prices_include_gst` defaults to on, because Indian retail prices (MRP) are quoted
+  inclusive of all taxes.
+- `tax.shipping_gst_rate` defaults to empty: no GST is added to shipping until the owner's
+  accountant confirms the treatment of shipping charges.
+- `payments.cod_max_order_value` empty means no limit.
+- Seller state is stored once as `store.state_code`; the state name comes from
+  `config/india.php`.
