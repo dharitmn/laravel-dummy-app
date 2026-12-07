@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Account\Models\ShopperAccount;
 
 return [
 
@@ -38,9 +39,17 @@ return [
     */
 
     'guards' => [
+        // Staff and admins (App\Models\User).
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+        ],
+
+        // E-commerce shoppers on the storefront website (decision D2). The mobile
+        // app authenticates shoppers with Sanctum tokens instead.
+        'customer' => [
+            'driver' => 'session',
+            'provider' => 'shopper_accounts',
         ],
     ],
 
@@ -65,6 +74,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'shopper_accounts' => [
+            'driver' => 'eloquent',
+            'model' => ShopperAccount::class,
         ],
 
         // 'users' => [
@@ -96,6 +110,13 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+
+        'shopper_accounts' => [
+            'provider' => 'shopper_accounts',
+            'table' => 'shopper_password_reset_tokens',
             'expire' => 60,
             'throttle' => 60,
         ],

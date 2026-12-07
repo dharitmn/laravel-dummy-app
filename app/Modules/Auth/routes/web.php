@@ -6,7 +6,7 @@ use App\Modules\Auth\Http\Controllers\Web\NewPasswordController;
 use App\Modules\Auth\Http\Controllers\Web\PasswordResetLinkController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['web', 'guest'])->group(function () {
+Route::middleware(['web', 'guest:web'])->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('login', [AuthenticatedSessionController::class, 'store'])
         ->middleware('throttle:login')
@@ -23,7 +23,7 @@ Route::middleware(['web', 'guest'])->group(function () {
         ->name('password.store');
 });
 
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth:web'])->group(function () {
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     Route::get('verify-email', [EmailVerificationController::class, 'notice'])->name('verification.notice');

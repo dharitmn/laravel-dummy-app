@@ -56,6 +56,7 @@ class ModuleServiceProvider extends ServiceProvider
      * @var list<string>
      */
     protected array $modules = [
+        'Account',
         'Auth',
         'Customer',
         'Dashboard',
