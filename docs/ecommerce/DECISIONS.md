@@ -531,3 +531,56 @@ cancellation, and keep proper payment and refund records.
   from invoices issued in the period and are not reduced by later returns (K35).
 - Any GST adjustment for a return after shipping is the accountant's work outside the
   system.
+
+### D10. Storefront at the site root, admin under `/admin` — Approved 2026-12-07 (owner)
+
+**Owner direction:** the customer storefront takes the root of the domain and the existing
+admin portal moves under `/admin`, in the same Laravel application and deployment.
+
+| Area | URL |
+| --- | --- |
+| Storefront home | `/` |
+| Product listing and search | `/products` |
+| Product page | `/products/{slug}` (SEO-friendly slug) |
+| Customer account | `/account` |
+| Cart | `/cart` |
+| Checkout | `/checkout` |
+| Admin portal | `/admin` (modules `/admin/products`, `/admin/orders`, ...) |
+| Customer API | `/api/v1` (staff API stays at `/api/v1/admin`) |
+
+Requirements from the owner: separate customer and admin authentication guards; every
+admin route protected by authentication and permissions; no admin functionality reachable
+by customer accounts; existing admin functionality preserved through the move; storefront
+routes must not conflict with admin or API routes; SEO-friendly product URLs.
+
+**Implementation approach:**
+- Each module's `routes/web.php` is the **admin** web route file. `ModuleServiceProvider`
+  mounts it under `/admin` (URL prefix only: route names stay the same, so every
+  `route('orders.index')` keeps working). A module's new `routes/storefront.php` is the
+  **customer** web route file, mounted at the root with route names `shop.*`.
+- Admin pages keep `auth:web` (staff guard, `users` provider) plus policies and
+  permissions. Storefront account pages use `auth:customer` (`shopper_accounts`). A
+  shopper session never satisfies `auth:web`, and staff get no storefront account.
+- Catalog admin screens drop their `catalog/` URL segment (`/admin/products`,
+  `/admin/categories`, ...) as in the owner's URL list; their route names keep the
+  `catalog.` prefix.
+- Staff sign in at `/admin/login`; shoppers at `/login`. Guests are sent to the login page
+  of the area they asked for.
+- Old admin bookmarks (`/dashboard`, `/orders/...`, `/catalog/...` and the other admin
+  paths that the storefront does not use) answer a permanent redirect to the `/admin` path.
+- Product pages are `/products/{slug}`, with a canonical link, a meta description and
+  schema.org `Product` data. Hidden products answer 404.
+- The staff mobile screens stay at `/mobile/*` until Phase 7 (D4).
+
+### D11. Product reviews: verified purchasers, staff approval — Approved 2026-12-07 (owner)
+
+**Owner direction:** only shoppers who bought the product can review it, and a review is
+published only after staff approve it.
+
+**Implementation approach:**
+- A shopper may review a product once, and only if they have an order containing it that
+  was delivered. The review links to that order item.
+- New reviews are `pending`. Staff with the new review permissions approve or reject them in
+  the admin; only `approved` reviews are shown on the storefront, in the API and in the
+  product's average rating.
+- Permissions follow D7 (a constant pair and one grant migration).
