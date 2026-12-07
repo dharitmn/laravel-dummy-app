@@ -200,6 +200,59 @@ belongsTo Category, Brand, HsnCode and hasMany ProductVariant (`variants`) and P
 Activity logging (`LogsActivity`, log name `catalog`) on HsnCode, Category, Brand, Product
 and ProductVariant (price changes are logged).
 
+### Inventory tables (Phase 3, migrations `2026_12_07_300001`–`300003`)
+
+Rules for these tables are in `DECISIONS.md` A15. Models live in
+`app/Modules/Inventory/Models`. Only `StockService` changes `inventories` and writes
+`stock_movements`.
+
+**warehouses** — stock locations (D6)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| name | string | |
+| code | string(20) | unique |
+| state_code | string(2) | nullable, GST state code |
+| is_default | boolean | default false; exactly one default (kept in code, not by an index) |
+| is_active | boolean | default true; inactive warehouses refuse stock changes |
+| timestamps | | |
+
+The migration inserts "Main warehouse" (`MAIN`, default, active) when the table is empty.
+
+**inventories** — stock of one variant in one warehouse
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| variant_id | FK product_variants | restrict on delete |
+| warehouse_id | FK warehouses | restrict on delete |
+| on_hand | int | default 0; never below 0 or below reserved. Signed on purpose: MySQL errors when an unsigned subtraction goes negative |
+| reserved | int | default 0; held for orders awaiting online payment (Phase 4) |
+| low_stock_threshold | unsigned int | nullable; null means the setting `inventory.low_stock_threshold` |
+| timestamps | | unique (variant_id, warehouse_id) |
+
+**stock_movements** — append-only ledger, one row per change
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| variant_id | FK product_variants | restrict on delete |
+| warehouse_id | FK warehouses | restrict on delete |
+| type | string(20) | `adjustment`, `sale`, `return`, `reservation`, `release`, `cancellation` (`StockMovementType`); Phase 3 writes `adjustment` only |
+| quantity | int | signed change: to on_hand for adjustment, sale, return, cancellation; to reserved for reservation and release |
+| on_hand_after, reserved_after | int | quantities after the change |
+| reason | string(30) | nullable; `AdjustmentReason` for adjustments |
+| note | string(500) | nullable |
+| reference_type, reference_id | morph | nullable; the order or return behind the movement (Phase 4) |
+| user_id | FK users | nullable, null on delete |
+| created_at | timestamp | no updated_at; indexes (variant_id, warehouse_id, id), (type, created_at) |
+
+Relationships: ProductVariant hasMany Inventory (`inventories`); Inventory and
+StockMovement belongTo ProductVariant (including deleted ones) and Warehouse;
+StockMovement belongsTo User and morphs to `reference`. Activity logging (log name
+`inventory`) records threshold changes only; quantities are recorded in the ledger.
+
 ### Framework and package tables
 
 `password_reset_tokens` (staff), `sessions`, `cache`, `cache_locks`, `jobs`,
@@ -228,9 +281,13 @@ and ProductVariant (price changes are logged).
   order-manager, support, marketing. Since Phase 2 it also defines the catalog
   permissions (`hsn_codes`, `categories`, `brands`, `attributes`, `products` with
   `products.publish`), granted to super-admin, admin and product-manager (HSN codes
-  view-only). Grants are additive (D7): `grant()` never revokes. Migration
-  `2026_12_07_100002` applied the Phase 1 roles; `2026_12_07_200005` grants only the
-  catalog permissions.
+  view-only). Since Phase 3 it defines `inventory.view` and `inventory.adjust`, granted to
+  super-admin, admin, inventory-manager (both) and product-manager (view). Grants are
+  additive (D7): `grant()` never revokes. Migration `2026_12_07_100002` applied the
+  Phase 1 roles; `2026_12_07_200005` grants only the catalog permissions and
+  `2026_12_07_300005` only the inventory permissions.
+- Settings: migration `2026_12_07_300004` adds `inventory.low_stock_threshold` (integer,
+  default 5) through `SettingsSeeder`, without overwriting existing values.
 
 ## Part 2 — Proposed e-commerce schema (not built yet)
 
@@ -247,13 +304,10 @@ columns and constraints; every table also has `id` and timestamps.
 
 See Part 1, "Catalog tables".
 
-### Inventory [Phase 3] (D6)
+### Inventory — built in Phase 3
 
-| Table | Key columns and constraints |
-| --- | --- |
-| warehouses | name, code unique, state_code, is_default (exactly one default), is_active |
-| inventories | variant_id, warehouse_id, on_hand int, reserved int, low_stock_threshold; unique (variant_id, warehouse_id) |
-| stock_movements | variant_id, warehouse_id, quantity signed, type (adjustment, sale, return, reservation, release, cancellation), reference morph, user_id nullable, note, created_at. Append-only ledger |
+See Part 1, "Inventory tables". Phase 4 writes the `sale`, `reservation`, `release`,
+`cancellation` and `return` movements with an order or return as `reference`.
 
 ### Shopping [Phase 4]
 

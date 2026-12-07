@@ -35,4 +35,5 @@ Project-wide rules and the session start and end checklists are in
 | 0 | Housekeeping and continuity system | Done (2026-12-07), decisions D1–D6 approved |
 | 1 | Foundation | Done and merged to `master` (2026-12-07, PR #1) |
 | 2 | Catalog | Done on `feature/ecommerce-phase-2` (2026-12-07), awaiting review and merge |
-| 3–8 | Inventory through production readiness | Not started |
+| 3 | Inventory | Done on `feature/ecommerce-phase-3` (2026-12-07), built on the Phase 2 branch; awaiting review and merge after Phase 2 |
+| 4–8 | Commerce engine through production readiness | Not started |

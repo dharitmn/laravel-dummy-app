@@ -2,17 +2,17 @@
 
 Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blocked.
 Only tick an item when the code exists, tests pass and the docs describe it.
-Decision references (D1–D6, A1–A12) point to `DECISIONS.md`.
+Decision references (D1–D7, A1–A15) point to `DECISIONS.md`.
 
-Last updated: 2026-12-07 (Phase 2 complete on branch `feature/ecommerce-phase-2`, awaiting
-owner review and merge).
+Last updated: 2026-12-07 (Phase 3 complete on branch `feature/ecommerce-phase-3`, which is
+built on the unmerged Phase 2 branch; both await owner review and merge).
 
 ## Test suites
 
 | Suite | Command | Status 2026-12-07 |
 | --- | --- | --- |
-| Main (SQLite in memory) | `php artisan test` | 132 passed |
-| MySQL (database `dummy_testing`) | `composer test-mysql` | 6 passed |
+| Main (SQLite in memory) | `php artisan test` | 176 passed |
+| MySQL (database `dummy_testing`) | `composer test-mysql` | 9 passed |
 
 ## Existing functionality (pre-transformation, working)
 
@@ -103,13 +103,41 @@ Branch: `feature/ecommerce-phase-2`.
 Not in Phase 2 (by plan): the public catalog API (`/api/v1/products`, `/categories`, Phase 4)
 and a staff catalog API (not planned yet; add it when the staff app or an integration needs it).
 
-## Phase 3 — Inventory
+## Phase 3 — Inventory  `[x] complete 2026-12-07, awaiting owner review`
 
-- [ ] Migrations: warehouses (one default), inventories, stock_movements
-- [ ] Stock adjustment service with movement ledger
-- [ ] Low-stock alerts
-- [ ] Admin screens: stock levels, adjustments, movements
-- [ ] Tests: adjustments; concurrent stock protection in the MySQL suite
+Branch: `feature/ecommerce-phase-3`, branched from `feature/ecommerce-phase-2` (Phase 2 was
+not merged yet and inventory needs `product_variants`). Merge Phase 2 first.
+
+- [x] 3.1 Migrations: `warehouses` with one default warehouse created by the migration,
+      `inventories` (variant × warehouse, unique), append-only `stock_movements`
+      (MySQL and SQLite) — `28c8bc7`
+- [x] 3.2 `StockService` in the new Inventory module: adjustments with a reason and stock
+      counts, inside a transaction with a row lock, never below zero or below reserved, one
+      ledger row per change (rules in A15) — `28c8bc7`
+- [x] 3.3 Admin screens under `/inventory`: stock levels (search, low / out / in-stock
+      filter), variant stock page with adjustment and threshold forms, movement history
+      (type, variant and search filters); stock column on the product workspace; low and
+      out-of-stock counts on the web dashboard — `28c8bc7`
+- [x] 3.4 Low-stock alerts: queued `LowStockNotification` (database and mail) to active
+      users with `inventory.adjust`, once per threshold crossing, after commit; per-variant
+      thresholds and the store setting `inventory.low_stock_threshold` (default 5) —
+      `28c8bc7`
+- [x] 3.5 Permissions `inventory.view` and `inventory.adjust`, granted additively (D7) to
+      super-admin, admin, inventory-manager (both) and product-manager (view), with
+      `InventoryPolicy` — `28c8bc7`
+- [x] 3.6 Sidebar Inventory section (Stock levels, Stock movements) — `28c8bc7`
+- [x] 3.7 Tests: stock service, alerts, screens, permissions and the additive grant (44 new);
+      MySQL suite proves an adjustment waits for a row locked by another connection and
+      reads the committed result afterwards — `28c8bc7`
+- [x] Migrations applied to the local dev database `dummy`; CRM data unchanged (26
+      customers, 38 projects). Smoke-tested on `dummy.test` as an inventory and product
+      manager (add stock, stock count crossing the threshold, alert queued and delivered,
+      refused over-removal, product workspace column, dashboard card, movement history),
+      then the test data, notifications and account removed
+- [ ] Owner review and merge into `master` (after Phase 2)
+
+Not in Phase 3 (by plan): reservations, sales, cancellations and returns (Phase 4, through
+`StockService`); a warehouse management screen (K24); a staff inventory API.
 
 ## Phase 4 — Commerce engine and customer API
 

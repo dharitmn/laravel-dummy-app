@@ -70,11 +70,14 @@ minute per email and IP) on login, `6,1` on forgot-password, `api` overall.
 | POST | /profile | profile.update | own staff profile (multipart avatar) |
 | PUT | /profile/password | profile.password | |
 | POST | /profile/fcm-token | profile.fcm-token | stores device push token |
-| GET, PUT | /settings | settings.index / update | `settings.view` / `settings.update`. Store, tax and payment keys are validated (GSTIN format, state code, non-negative numbers) |
+| GET, PUT | /settings | settings.index / update | `settings.view` / `settings.update`. Store, tax and payment keys are validated (GSTIN format, state code, non-negative numbers); `inventory.low_stock_threshold` must be a whole number from 0 (Phase 3) |
 
 There is no staff catalog API yet: the catalog is managed in the admin web screens
 (`/catalog/*`, Phase 2). Catalog services already return 422 JSON envelopes for rule
-violations, so API endpoints can be added on the same services when needed.
+violations, so API endpoints can be added on the same services when needed. The same holds
+for inventory (Phase 3): stock is managed in the admin web screens (`/inventory/*`), and
+`InventoryRuleViolation` returns the same 422 envelope. The staff `GET /dashboard` response
+is unchanged; the low-stock counts appear on the web dashboard only.
 
 Planned: **Phase 4** removes the legacy unprefixed mount. **Phase 7** switches off the CRM
 endpoints with `crm.api_enabled=false` (D1).

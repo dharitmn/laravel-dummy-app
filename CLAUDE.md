@@ -93,6 +93,9 @@ Before ending a development session:
   Grants are additive (D7): a phase adds a constant pair to the seeder and one migration
   that calls `RolePermissionSeeder::grant()` with only that pair.
 - Cache only arrays and scalars, never objects: `cache.serializable_classes` is `false` (A14).
+- Business rules throw a module exception extending `Shared\Exceptions\BusinessRuleViolation`
+  (error toast on the web, 422 envelope for JSON). Change stock only through
+  `StockService` (A15).
 - Public identifiers are UUIDs (`HasUuid` trait). Money columns are `decimal`.
 - API responses use the `ApiResponses` trait envelope: `success`, `message`, `data`,
   `meta`, `errors`.
