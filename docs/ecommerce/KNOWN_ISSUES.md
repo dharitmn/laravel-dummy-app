@@ -6,7 +6,8 @@ reused.
 
 Resolved and removed so far: **K3** (default admin user created on phones, fixed in
 Phase 1.8), **K13** (no MySQL test connection, fixed in Phase 1.9), **K19** (role seeder
-reset seeded roles; decided by D7 and fixed in Phase 2).
+reset seeded roles; decided by D7 and fixed in Phase 2), **K18** (shopper password reset
+not wired; built in Phase 4.1 with its own notification and `shop.password_reset_url`).
 
 ## Security
 
@@ -32,12 +33,6 @@ The baseline seed migration still creates this account on a new server database 
 skipped on phones since Phase 1.8). Fix before Phase 8: create the first account with
 `php artisan staff:grant-super-admin` after a manual user creation, or require the
 password to be changed on first login.
-
-**K18. Shopper password reset is not wired yet.**
-The `shopper_accounts` password broker exists, but there are no shopper reset endpoints,
-and Laravel's default reset notification would link to the staff reset page. Fix: when
-shopper reset endpoints are added (Phase 4 or 6), give `ShopperAccount` its own reset
-notification and URL.
 
 ## Mobile (NativePHP 4.6.1)
 
@@ -100,6 +95,13 @@ With a custom PHPUnit configuration, the artisan test wrapper returns exit code 
 when every test passes. `composer test-mysql` therefore calls `vendor/bin/phpunit`
 directly.
 
+**K27. Running artisan with `--database=sqlite` on a developer machine creates a file.**
+The `sqlite` connection takes its database name from `DB_DATABASE`, so
+`php artisan migrate:fresh --env=testing --database=sqlite` created and wiped a SQLite file
+called `dummy` in the project root (Phase 4; the MySQL database was not touched and the file
+was deleted). Never run `migrate:fresh` by hand. Tests get their in-memory SQLite database
+from `phpunit.xml`; just run `php artisan test`.
+
 ## Catalog (Phase 2)
 
 **K21. SKUs and slugs of deleted rows cannot be reused.**
@@ -111,8 +113,10 @@ products and variants is not built yet.
 **K22. Deactivating things does not unpublish products.**
 Deactivating a variant, an HSN code or a brand, or hiding a category, leaves the product's
 status as it was. `Product::visible()` already hides products in hidden categories, and a
-published product always keeps one active variant. Phase 4 checkout must still refuse
-inactive variants and products whose HSN code is inactive.
+published product always keeps one active variant. Since Phase 4 the storefront API, the
+cart and checkout also refuse inactive variants and products whose HSN code is inactive,
+so nothing unsellable can be bought; the admin product list still shows such products as
+published.
 
 **K23. Product images are served at full size.**
 Uploads (up to 4 MB) are stored and served as uploaded, with no resizing or thumbnails,
@@ -139,3 +143,52 @@ zero before deleting a variant that still has stock. Fix: warn or refuse in
 `LowStockNotification` is queued like the existing project notification. With
 `QUEUE_CONNECTION=database` the alerts wait in the `jobs` table until
 `php artisan queue:work` runs. Production setup is Phase 8.
+
+## Commerce engine (Phase 4)
+
+**K28. Payments and order mail need a queue worker and the scheduler.**
+Webhook processing (`ProcessPaymentWebhook`), order notifications and low-stock alerts are
+queued, and unpaid orders expire through `orders:expire-unpaid` in the scheduler. A server
+needs `php artisan queue:work` running and a cron entry for `php artisan schedule:run`
+every minute. Without the worker, webhooks are stored but not applied (the shopper's
+`/payments/verify` call still confirms the order). Production setup is Phase 8.
+
+**K29. Returns and shipments are whole-order only; cash refunds are manual.**
+An order ships in one shipment and is returned as a whole (A16). Returning some lines,
+exchanges and split shipments are not supported. Cash collected on delivery is refunded
+outside the system: the order is marked returned and the payment stays recorded as
+captured. Fix with the returns workflow (Phase 5 or later, owner to decide).
+
+**K30. Coupons and banners have no admin screens yet.**
+Coupons work at checkout but can only be created in the database (`Coupon` model or
+factory). The planned `/banners` endpoint is not built. Both come with the Phase 5 marketing
+screens.
+
+**K31. Razorpay is tested only against a faked API.**
+`RazorpayGateway` follows Razorpay's documented API (orders, payments, refunds, signatures,
+webhooks) and is tested with `Http::fake()`. It has not yet run against Razorpay's test
+mode. Before launch: set the test keys in `.env`, register the webhook URL
+`https://<host>/api/v1/payments/webhook/razorpay` with the events `payment.captured`,
+`payment.failed`, `order.paid`, `refund.processed` and `refund.failed`, set payments to be
+captured automatically in the Razorpay dashboard (an authorized but uncaptured payment
+never confirms an order), and run a test payment, a failed payment and a refund. The
+webhook URL must be public HTTPS.
+
+**K32. A failed automatic refund needs a staff retry.**
+When the gateway refuses or cannot be reached during a cancellation or return, the refund
+is stored as `failed` and a note is added to the order history. Staff retry with
+`POST /api/v1/admin/orders/{id}/refunds`. There is no admin screen or alert for failed
+refunds until Phase 5. Automatic refunds of orphan payments (A17) retry on their own when
+the webhook is redelivered.
+
+**K33. Orders have no admin web screen yet.**
+Staff manage orders through the staff API (`/api/v1/admin/orders`). The order, payment and
+refund screens are Phase 5.
+
+**K34. Refused business rules are logged as errors.**
+Every `BusinessRuleViolation` (for example "This order can no longer be cancelled", or a
+refused stock removal) is written to `laravel.log` at ERROR level with a stack trace, even
+though the user simply gets a 422 message. This hides real errors in the log. Fix: stop
+reporting these exceptions in `bootstrap/app.php` (`dontReport`), keeping the gateway and
+refund failures that are logged on purpose. Small change; do it with the Phase 8 logging
+work or earlier.

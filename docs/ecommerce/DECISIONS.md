@@ -317,3 +317,131 @@ set `cache.stores.array.serialize` to `true` (see `SettingsCacheTest`).
 - **Rule errors.** Services throw `InventoryRuleViolation`, which shares
   `App\Modules\Shared\Exceptions\BusinessRuleViolation` with `CatalogRuleViolation`: error
   toast with the form input kept on the web, 422 envelope for JSON.
+
+### A16. Order lifecycle — Approved 2026-12-07 (Phase 4)
+
+- **Statuses** (`OrderStatus`): `pending_payment` (online orders until paid), `confirmed`
+  (cash on delivery orders start here; online orders after capture), `processing`,
+  `packed`, `shipped`, `out_for_delivery`, `delivered`, and the final statuses `cancelled`,
+  `payment_failed` and `returned`. Payment status (`pending`, `paid`, `failed`,
+  `partially_refunded`, `refunded`, `voided`) and fulfilment status (`unfulfilled`,
+  `packed`, `shipped`, `delivered`, `returned`, `cancelled`) are kept separately (A7).
+- **Who moves what.** The payment service moves `pending_payment` to `confirmed` (capture)
+  or `payment_failed` (window expired). Staff follow `OrderStatus::staffTransitions()`:
+  forward steps may be skipped (confirmed → shipped is allowed), never reversed. Every
+  change writes `order_status_histories` with the actor (`shopper`, `staff`, `system`,
+  `gateway`) and the staff user. All changes go through `OrderLifecycleService` or
+  `PaymentService`, which lock the order row first.
+- **Cancellation.** Shoppers may cancel until the order is packed (`pending_payment`,
+  `confirmed`, `processing`); staff until it ships. Cancelling an unpaid online order
+  releases its reservation; cancelling a later order puts the sold stock back with a
+  `cancellation` movement. The coupon use is released. A pending payment becomes `voided`;
+  captured online payments are refunded in full at once. A payment that arrives after the
+  cancellation is refunded automatically (A17).
+- **Returns.** Staff mark a shipped, out-for-delivery or delivered order `returned`. By
+  default the goods go back into stock (`return` movement) and captured online payments are
+  refunded in full; staff can switch off either (`restock: false`, `refund: false`).
+  Refunding needs `refunds.create`. Cash already collected is refunded outside the system
+  (K29). Partial returns of some lines are not supported yet.
+- **Cash on delivery** is recorded as paid when staff mark the order delivered: a `payments`
+  row with gateway `cod`, method `cash`, status `captured`.
+- **Shipments.** One `shipments` row per order (carrier, tracking number and URL, shipped
+  and delivered times), written when the order is marked shipped or delivered. Split
+  shipments are not supported.
+- **Order numbers.** `PREFIX-YYMMDD-XXXXXX` with six random characters from an alphabet
+  without look-alikes (`shop.order_number_prefix`, default `ORD`). Random, not
+  sequential, so numbers do not reveal sales volume. GST invoice numbers will be a separate
+  sequential series (Phase 5, D6).
+- **Permissions** (D7, migration `2026_12_07_400005`): `orders.view`, `orders.update`,
+  `orders.cancel`, `refunds.create`, and `shipping_methods.view/create/update/delete`.
+  Order managers get the order and refund permissions and `shipping_methods.view`;
+  support gets `orders.view`. Shipping charges are a pricing decision, so only admins
+  edit shipping methods.
+- **Shopper notifications.** Order confirmed (cash on delivery placed, or online payment
+  captured), shipped, delivered, cancelled and returned: mail and database, queued, sent
+  after commit.
+
+### A17. Payments — Approved 2026-12-07 (Phase 4)
+
+Refines D3 and A6.
+
+- **Drivers.** `PaymentGateway` contract with `razorpay` and `fake`, chosen by
+  `SHOP_PAYMENT_GATEWAY` (`config/shop.php`). The fake driver moves no money, signs like
+  Razorpay with fake secrets, and refuses to run when `APP_ENV=production`. Cash on
+  delivery is not a gateway driver: the order's `payment_method` is `cod` and the cash is
+  recorded on delivery (A16). The API shows the shopper `online` or `cod`; the order
+  stores the gateway name, and a payment is always handled by the driver recorded on it.
+- **Intent.** `POST /payments/intent` creates a gateway order on the server for the order's
+  grand total in paise (Razorpay's minimum is ₹1, so online orders below ₹1 are refused at
+  checkout) and reuses an open attempt for the same amount.
+- **Verify.** `POST /payments/verify` checks the checkout signature on the server, then
+  reads the payment from the gateway. The status and amount the gateway reports decide;
+  a captured amount or currency that differs from the order is logged as critical and does
+  not confirm the order.
+- **Webhooks** are the source of truth. `POST /payments/webhook/{gateway}` checks the
+  HMAC signature over the raw body, stores the event in `payment_webhook_events` (unique by
+  gateway and event id; Razorpay's `x-razorpay-event-id`, or a hash of the body), answers
+  at once and processes it in the queued `ProcessPaymentWebhook` job (8 tries with
+  back-off). Events may arrive in any order and more than once: a failure never undoes a
+  capture, and a capture confirms the order only once (the reservation is released and the
+  stock sold).
+- **Orphan payments.** A payment captured for an order that was already cancelled, expired
+  or paid is refunded in full automatically, with idempotency key `auto-{payment uuid}`, so
+  a redelivered webhook retries a failed refund but never refunds twice.
+- **Expiry.** `orders:expire-unpaid` runs every five minutes. For each online order past
+  `shop.payment_window_minutes` (default 30) it first asks the gateway for the order's
+  payments (a missed webhook still confirms the order), then releases the stock and the
+  coupon and marks the order `payment_failed`. If the gateway cannot be reached the order
+  waits for the next run.
+- **Refunds** go through `RefundService` and the payment's own gateway, always with an
+  idempotency key (Razorpay `X-Refund-Idempotency`): `auto-…` for orphan payments,
+  `cancel-…` and `return-…` per payment, and for staff refunds `staff-` plus a hash of the
+  order and the `Idempotency-Key` header (64 characters at most). A refund may be partial;
+  the sum never exceeds the captured amount.
+  Refund webhooks update the refund status. The order's `refunded_total` and payment
+  status are recomputed after each refund.
+- **Keys** come from `.env` only: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`,
+  `RAZORPAY_WEBHOOK_SECRET`. Tests use the fake driver and `Http::fake()`; no test reaches
+  Razorpay.
+
+### A18. Checkout pricing and GST — Approved 2026-12-07 (Phase 4)
+
+Refines D6.
+
+- **Server prices only.** `PricingService` prices the cart from the live catalog for every
+  quote and again, under lock, when the order is placed. Services work in integer paise;
+  the API shows two-decimal strings.
+- **Place of supply** is the shipping address state. Same state as the store
+  (`store.state_code`) → CGST and SGST at half the rate each; otherwise IGST. Checkout is
+  refused until the store state is set.
+- **Prices include GST** when `tax.prices_include_gst` is on (default, A12): the tax is
+  taken out of the line amount and the line total stays as shown. CGST and SGST are always
+  equal; rounding goes into the taxable value.
+- **Coupons** discount the goods subtotal only, never shipping, never below zero, and are
+  spread across the lines by largest remainder before GST is worked out, so each line's tax
+  is on what the shopper pays. Rules: active, within dates, minimum subtotal, maximum
+  discount, total and per-customer usage limits, checked under a lock on the coupon row
+  when the order is placed. A cancelled or expired order gives its use back.
+- **Shipping.** `shipping_methods` charges are entered without GST. When
+  `tax.shipping_gst_rate` is set, GST at that rate is added on top, split by the same place
+  of supply rule; when it is empty, shipping is not taxed. A free-shipping threshold
+  compares against the goods subtotal after discount.
+- **Cash on delivery** needs `payments.cod_enabled`, a shipping method that allows it,
+  and an order total within `payments.cod_max_order_value` when that is set.
+- **Idempotency.** `POST /checkout` needs an `Idempotency-Key` header (8–100 characters).
+  The same key with the same body returns the first order; with a different body it is
+  refused. If the stock rows stay locked too long, checkout answers 422 "try again" and
+  saves nothing, so the same key can be sent again.
+
+### A19. Carts — Approved 2026-12-07 (Phase 4)
+
+- A cart stores variants and quantities only, never prices, and never reserves stock (A7).
+  Reads price it from the live catalog and flag problems per line (unavailable, out of
+  stock, not enough stock, over the per-line cap `shop.max_quantity_per_line`).
+- Guests get a random cart token, returned once and sent back in `X-Cart-Token`. Only its
+  SHA-256 hash is stored. Guest carts expire `shop.guest_cart_days` (default 30) after their
+  last change and are pruned daily (`model:prune`).
+- On login or registration with a guest token, the guest cart merges into the shopper's
+  cart (quantities added, capped) and is deleted.
+- A staff token cannot use the cart (403); an invalid bearer token is refused rather than
+  treated as a guest.

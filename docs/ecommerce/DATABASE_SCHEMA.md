@@ -1,18 +1,20 @@
 # Database schema
 
 Part 1 describes tables that **exist** (from `database/migrations`). Part 2 is the
-**proposed** e-commerce schema for later phases, shaped by the approved decisions in
+**proposed** schema for later phases (Phase 5 onwards), shaped by the approved decisions in
 `DECISIONS.md`. Update this file in the same commit as any migration.
 
 Rules for every migration:
 
 - Additive changes only, unless a decision in `DECISIONS.md` approves otherwise.
 - Must run on MySQL and on SQLite (tests and every phone run all migrations).
-- Money uses `decimal(12, 2)`; percentages use `decimal(5, 2)`. Never float.
+- Money uses `decimal(12, 2)`; percentages use `decimal(5, 2)`. Never float. Services
+  that calculate money (pricing, tax, coupons, payments, refunds) work in integer paise
+  and convert to two-decimal strings when they read or write these columns.
 - Public identifiers use UUIDs; internal foreign keys use `id`.
 - No new foreign key may point at the CRM tables `customers` or `projects` (D1).
 
-## Part 1 — Existing tables (verified 2026-12-07)
+## Part 1 — Existing tables (verified 2026-12-07, including Phase 4)
 
 ### Domain tables
 
@@ -228,7 +230,7 @@ The migration inserts "Main warehouse" (`MAIN`, default, active) when the table 
 | variant_id | FK product_variants | restrict on delete |
 | warehouse_id | FK warehouses | restrict on delete |
 | on_hand | int | default 0; never below 0 or below reserved. Signed on purpose: MySQL errors when an unsigned subtraction goes negative |
-| reserved | int | default 0; held for orders awaiting online payment (Phase 4) |
+| reserved | int | default 0; held for online orders awaiting payment (written since Phase 4) |
 | low_stock_threshold | unsigned int | nullable; null means the setting `inventory.low_stock_threshold` |
 | timestamps | | unique (variant_id, warehouse_id) |
 
@@ -239,12 +241,12 @@ The migration inserts "Main warehouse" (`MAIN`, default, active) when the table 
 | id | bigint PK | |
 | variant_id | FK product_variants | restrict on delete |
 | warehouse_id | FK warehouses | restrict on delete |
-| type | string(20) | `adjustment`, `sale`, `return`, `reservation`, `release`, `cancellation` (`StockMovementType`); Phase 3 writes `adjustment` only |
+| type | string(20) | `adjustment`, `sale`, `return`, `reservation`, `release`, `cancellation` (`StockMovementType`); Phase 3 writes `adjustment`, Phase 4 the order types |
 | quantity | int | signed change: to on_hand for adjustment, sale, return, cancellation; to reserved for reservation and release |
 | on_hand_after, reserved_after | int | quantities after the change |
 | reason | string(30) | nullable; `AdjustmentReason` for adjustments |
 | note | string(500) | nullable |
-| reference_type, reference_id | morph | nullable; the order or return behind the movement (Phase 4) |
+| reference_type, reference_id | morph | nullable; the order behind the movement (since Phase 4) |
 | user_id | FK users | nullable, null on delete |
 | created_at | timestamp | no updated_at; indexes (variant_id, warehouse_id, id), (type, created_at) |
 
@@ -252,6 +254,288 @@ Relationships: ProductVariant hasMany Inventory (`inventories`); Inventory and
 StockMovement belongTo ProductVariant (including deleted ones) and Warehouse;
 StockMovement belongsTo User and morphs to `reference`. Activity logging (log name
 `inventory`) records threshold changes only; quantities are recorded in the ledger.
+
+### Commerce tables (Phase 4, migrations `2026_12_07_400001`–`400009`)
+
+Rules for these tables are in `DECISIONS.md` A7, A16–A19, D3 and D6. Money columns are
+`decimal(12,2)` and rates `decimal(5,2)`; the services compute in integer paise and
+convert at the edges (`Quote::money()`, `amountPaise()`). Migration `400005` creates no
+table: it grants the commerce permissions (see Seed data).
+
+**shopper_addresses** — a shopper's address book (D2, D6). Orders copy the address, so
+editing or deleting one never changes a past order.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique |
+| shopper_account_id | FK shopper_accounts | cascade on delete |
+| label | string(40) | nullable |
+| recipient_name | string(120) | |
+| phone | string(20) | 10-digit mobile (validated in the request) |
+| line1 | string | |
+| line2, landmark | string | nullable |
+| city | string(100) | |
+| state_code | string(2) | GST state code from `config('india.gst_states')`; decides CGST + SGST or IGST |
+| postal_code | string(10) | 6-digit PIN (validated in the request) |
+| country | char(2) | default `IN` |
+| gstin | string(15) | nullable; must belong to `state_code` |
+| is_default_shipping, is_default_billing | boolean | default false; at most one of each per shopper (kept in `AddressService`, not by an index) |
+| timestamps, deleted_at | | soft deletes; index (shopper_account_id, deleted_at) |
+
+**carts** — one per shopper, or a guest cart identified by a token (A19)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique |
+| shopper_account_id | FK shopper_accounts | nullable, unique, cascade on delete; null for guest carts |
+| guest_token_hash | char(64) | nullable, unique; SHA-256 of the guest token (the token itself is never stored) |
+| currency | char(3) | default `INR` |
+| expires_at | timestamp | nullable, indexed; guest carts only, `shop.guest_cart_days` after the last change; pruned daily (`model:prune`) |
+| timestamps | | |
+
+**cart_items** — no prices are stored; the cart is priced from the catalog on every read
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| cart_id | FK carts | cascade on delete |
+| variant_id | FK product_variants | cascade on delete |
+| quantity | unsigned smallint | capped by `shop.max_quantity_per_line` in `CartService` |
+| timestamps | | unique (cart_id, variant_id) |
+
+**wishlists** — `id`, `shopper_account_id` (FK shopper_accounts, unique, cascade on
+delete), timestamps. One per shopper, created on first use.
+
+**wishlist_items**
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique |
+| wishlist_id | FK wishlists | cascade on delete |
+| product_id | FK products | cascade on delete |
+| variant_id | FK product_variants | nullable, cascade on delete |
+| timestamps | | unique (wishlist_id, product_id, variant_id). NULL `variant_id` values are not equal in a unique index on MySQL or SQLite, so `WishlistService` also refuses duplicates |
+
+**shipping_methods** — charges are rows edited in the admin, never code (D6)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| name | string(100) | |
+| code | string(50) | unique (including soft-deleted rows); what the API and orders use |
+| description | string | nullable |
+| delivery_estimate | string(60) | nullable, for example "3–5 days" |
+| driver | string(30) | default `flat`; key of `config('shop.shipping_drivers')` |
+| rate | decimal(12,2) | default 0; charge without GST |
+| free_over_amount | decimal(12,2) | nullable; free when the goods subtotal after discount reaches it |
+| is_cod_available | boolean | default true |
+| is_active | boolean | default true |
+| position | unsigned int | default 0 |
+| timestamps, deleted_at | | soft deletes, so orders can still name the method they used |
+
+**coupons** — no admin screen yet (Phase 5)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| code | string(40) | unique; trimmed and stored upper case by the model, and lookups upper-case the input |
+| description | string | nullable |
+| type | string(10) | `percent` or `fixed` (`CouponType`) |
+| value | decimal(12,2) | percent or rupees |
+| min_subtotal | decimal(12,2) | nullable; minimum goods subtotal |
+| max_discount | decimal(12,2) | nullable; cap on the discount |
+| usage_limit | unsigned int | nullable; total uses |
+| per_customer_limit | unsigned int | nullable; uses per shopper |
+| starts_at, ends_at | timestamp | nullable |
+| is_active | boolean | default true |
+| timestamps | | |
+
+**coupon_usages** — one row per order that used a coupon
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| coupon_id | FK coupons | cascade on delete |
+| shopper_account_id | FK shopper_accounts | cascade on delete |
+| order_id | unsigned bigint | unique; **no foreign key** (the `orders` table is created by a later migration) |
+| discount | decimal(12,2) | |
+| timestamps | | index (coupon_id, shopper_account_id) |
+
+Written when the order is placed, under a lock on the coupon row; deleted when the order is
+cancelled or expires unpaid, which gives the use back.
+
+**orders** — totals are snapshots (A7); status, payment status and fulfilment status are
+separate columns (A16)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique |
+| number | string(40) | unique; `PREFIX-YYMMDD-XXXXXX`, also the gateway receipt |
+| shopper_account_id | FK shopper_accounts | restrict on delete |
+| status | string(30) | `OrderStatus`; indexed |
+| payment_status | string(30) | `PaymentStatus` |
+| fulfilment_status | string(30) | `FulfilmentStatus` |
+| payment_method | string(20) | gateway name (`razorpay`, `fake`) for online orders, or `cod` |
+| currency | char(3) | |
+| subtotal | decimal(12,2) | goods, as priced |
+| discount_total, shipping_total | decimal(12,2) | default 0; shipping_total is the charge without GST |
+| taxable_total | decimal(12,2) | goods and shipping |
+| cgst_total, sgst_total, igst_total, tax_total | decimal(12,2) | default 0; include shipping GST |
+| grand_total | decimal(12,2) | |
+| refunded_total | decimal(12,2) | default 0; recomputed after each refund |
+| supply_type | string(5) | `intra` or `inter` |
+| place_of_supply_state_code, seller_state_code | char(2) | GST state codes at the time of the order |
+| prices_include_gst | boolean | the setting at the time of the order |
+| shipping_method_id | FK shipping_methods | nullable, null on delete |
+| shipping_method_code | string(50) | snapshot |
+| shipping_method_name | string(100) | snapshot |
+| shipping_gst_rate | decimal(5,2) | default 0 |
+| shipping_tax | decimal(12,2) | default 0 |
+| coupon_id | FK coupons | nullable, null on delete |
+| coupon_code | string(40) | nullable, snapshot |
+| idempotency_key | string(100) | the checkout `Idempotency-Key` header |
+| request_hash | char(64) | SHA-256 of the checkout body; a key reused with another body is refused |
+| reservation_expires_at | timestamp | nullable, indexed; end of the payment window for online orders |
+| placed_at | timestamp | |
+| paid_at, cancelled_at | timestamp | nullable |
+| cancellation_reason | string | nullable |
+| timestamps | | unique (shopper_account_id, idempotency_key); index (shopper_account_id, placed_at) |
+
+**order_items** — snapshots, including GST values
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| order_id | FK orders | cascade on delete |
+| product_id | FK products | nullable, null on delete |
+| variant_id | FK product_variants | nullable, null on delete |
+| product_name | string | |
+| variant_label | string | nullable |
+| sku | string(64) | |
+| hsn_code | string(8) | |
+| gst_rate | decimal(5,2) | |
+| quantity | unsigned int | |
+| unit_price, subtotal | decimal(12,2) | subtotal = unit_price × quantity |
+| discount | decimal(12,2) | default 0; this line's share of the coupon |
+| taxable_value | decimal(12,2) | |
+| cgst_amount, sgst_amount, igst_amount | decimal(12,2) | default 0 |
+| line_total | decimal(12,2) | taxable_value + GST |
+| timestamps | | |
+
+**order_addresses** — copies of the shopper's addresses
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| order_id | FK orders | cascade on delete |
+| type | string(10) | `shipping` or `billing` |
+| recipient_name | string(120) | |
+| phone | string(20) | |
+| line1 | string | |
+| line2, landmark | string | nullable |
+| city | string(100) | |
+| state_code | char(2) | |
+| state_name | string(100) | |
+| postal_code | string(10) | |
+| country | char(2) | default `IN` |
+| gstin | string(15) | nullable |
+| timestamps | | unique (order_id, type) |
+
+**order_status_histories** — every status change
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| order_id | FK orders | cascade on delete |
+| from_status | string(30) | nullable (null for "Order placed.") |
+| to_status | string(30) | equal to from_status for notes such as a failed automatic refund |
+| actor | string(20) | `shopper`, `staff`, `system` or `gateway` |
+| user_id | FK users | nullable, null on delete; the staff member |
+| note | string | nullable |
+| created_at | timestamp | nullable; no updated_at |
+
+**payments** — one row per gateway payment attempt (A17); also the cash on delivery
+record written on delivery (gateway `cod`, method `cash`)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique |
+| order_id | FK orders | restrict on delete |
+| gateway | string(20) | `razorpay`, `fake` or `cod` |
+| gateway_order_id | string(64) | nullable |
+| gateway_payment_id | string(64) | nullable |
+| amount | decimal(12,2) | |
+| currency | char(3) | |
+| status | string(20) | `created`, `captured`, `failed`, `partially_refunded`, `refunded`; indexed |
+| method | string(30) | nullable; card, upi, cash, ... |
+| error_code | string(100) | nullable; `AMOUNT_MISMATCH` when the captured amount differs |
+| error_description | string | nullable |
+| raw | json | nullable; last gateway payload |
+| captured_at | timestamp | nullable |
+| timestamps | | unique (gateway, gateway_order_id); unique (gateway, gateway_payment_id) |
+
+**payment_webhook_events** — ledger of verified webhook deliveries
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| gateway | string(20) | |
+| event_id | string(100) | Razorpay event id header, or `sha256:` + hash of the body |
+| type | string(60) | for example `payment.captured` |
+| payload | json | |
+| processed_at | timestamp | nullable; set by `ProcessPaymentWebhook` |
+| error | string | nullable |
+| timestamps | | unique (gateway, event_id), so a redelivered event is processed once |
+
+**refunds**
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique |
+| payment_id | FK payments | restrict on delete |
+| order_id | FK orders | restrict on delete |
+| amount | decimal(12,2) | |
+| reason | string | nullable |
+| status | string(20) | `pending`, `processed`, `failed`; indexed |
+| idempotency_key | string(64) | unique; sent to the gateway (`auto-…`, `cancel-…`, `return-…`, `staff-…`) |
+| gateway_refund_id | string(64) | nullable, unique |
+| requested_by | FK users | nullable, null on delete |
+| error | string | nullable |
+| raw | json | nullable |
+| processed_at | timestamp | nullable |
+| timestamps | | |
+
+**shipments** — one per order, written when staff mark it shipped or delivered (A16)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique |
+| order_id | FK orders | unique, cascade on delete |
+| carrier | string(60) | nullable |
+| tracking_number | string(100) | nullable |
+| tracking_url | string | nullable |
+| shipped_at, delivered_at | timestamp | nullable |
+| created_by | FK users | nullable, null on delete |
+| timestamps | | |
+
+Relationships: ShopperAccount hasMany ShopperAddress (`addresses`). Cart belongsTo
+ShopperAccount and hasMany CartItem; CartItem belongsTo Cart and ProductVariant. Wishlist
+belongsTo ShopperAccount and hasMany WishlistItem; WishlistItem belongsTo Wishlist, Product
+and ProductVariant. Coupon hasMany CouponUsage. Order belongsTo ShopperAccount (`shopper`)
+and hasMany OrderItem (`items`), OrderAddress (`addresses`, plus `shippingAddress` and
+`billingAddress`), OrderStatusHistory (`histories`), Payment and Refund, and hasOne
+Shipment. Payment belongsTo Order and hasMany Refund; Refund belongsTo Payment, Order and
+User (`requester`). Shipment belongsTo Order and User (`creator`). Stock movements for
+orders (`reservation`, `release`, `sale`, `cancellation`, `return`) use the Order as
+`reference`. Activity logging on ShippingMethod (log name `shipping`) and Coupon (log name
+`marketing`).
 
 ### Framework and package tables
 
@@ -282,81 +566,53 @@ StockMovement belongsTo User and morphs to `reference`. Activity logging (log na
   permissions (`hsn_codes`, `categories`, `brands`, `attributes`, `products` with
   `products.publish`), granted to super-admin, admin and product-manager (HSN codes
   view-only). Since Phase 3 it defines `inventory.view` and `inventory.adjust`, granted to
-  super-admin, admin, inventory-manager (both) and product-manager (view). Grants are
-  additive (D7): `grant()` never revokes. Migration `2026_12_07_100002` applied the
-  Phase 1 roles; `2026_12_07_200005` grants only the catalog permissions and
-  `2026_12_07_300005` only the inventory permissions.
+  super-admin, admin, inventory-manager (both) and product-manager (view). Since Phase 4
+  it defines `shipping_methods.view/create/update/delete`, `orders.view`, `orders.update`,
+  `orders.cancel` and `refunds.create` (`COMMERCE_PERMISSIONS`), granted to super-admin
+  and admin (all), order-manager (the order and refund permissions and
+  `shipping_methods.view`) and support (`orders.view`). Grants are additive (D7):
+  `grant()` never revokes. Migration `2026_12_07_100002` applied the Phase 1 roles;
+  `2026_12_07_200005` grants only the catalog permissions, `2026_12_07_300005` only the
+  inventory permissions and `2026_12_07_400005` only the commerce permissions.
 - Settings: migration `2026_12_07_300004` adds `inventory.low_stock_threshold` (integer,
-  default 5) through `SettingsSeeder`, without overwriting existing values.
+  default 5) through `SettingsSeeder`, without overwriting existing values. Phase 4 adds
+  no settings; it reads `store.state_code`, `tax.*` and `payments.*` (Phase 1). Values that
+  admins do not edit (payment window, guest cart days, gateway driver, order number
+  prefix) are in `config/shop.php`.
 
-## Part 2 — Proposed e-commerce schema (not built yet)
+## Part 2 — Proposed schema for later phases (not built yet)
 
 The phase that creates each group is shown in brackets. Column lists show the important
 columns and constraints; every table also has `id` and timestamps.
 
-### Shopper addresses [Phase 4] (D2, D6)
+### Built already
+
+- Shopper accounts — Phase 1; catalog — Phase 2; inventory — Phase 3. See Part 1.
+- Shopper addresses, carts, wishlists, shipping methods, coupons, orders, payments,
+  refunds, webhook ledger and shipments — Phase 4. See Part 1, "Commerce tables". Phase 4
+  differs from the earlier proposal in these ways: carts store a token hash
+  (`guest_token_hash`), not the token; `orders.idempotency_key` is unique per shopper, not
+  globally; `orders` keeps shipping, coupon and seller-state snapshots; `refunds` has its
+  own `idempotency_key`; `shipments` has no `status` or `shipping_method_id` (the order
+  status and `orders.shipping_method_*` carry them) and is limited to one per order.
+
+### Invoicing [Phase 5] (D6)
 
 | Table | Key columns and constraints |
 | --- | --- |
-| shopper_addresses | shopper_account_id FK, label, recipient_name, phone, line1, line2, landmark, city, state_code (GST state code from `config('india.gst_states')`), postal_code, country default `IN`, gstin nullable, is_default_shipping, is_default_billing, soft deletes |
+| tax_invoices | order_id unique, invoice_number unique, financial_year, issued_at (numbering format to confirm) |
 
-### Catalog — built in Phase 2
-
-See Part 1, "Catalog tables".
-
-### Inventory — built in Phase 3
-
-See Part 1, "Inventory tables". Phase 4 writes the `sale`, `reservation`, `release`,
-`cancellation` and `return` movements with an order or return as `reference`.
-
-### Shopping [Phase 4]
+### Marketing and reviews [Phase 5]
 
 | Table | Key columns and constraints |
 | --- | --- |
-| carts | uuid unique, shopper_account_id nullable, guest_token unique nullable, currency, expires_at |
-| cart_items | cart_id, variant_id, quantity; unique (cart_id, variant_id). No stored prices |
-| wishlists | shopper_account_id unique |
-| wishlist_items | wishlist_id, product_id, variant_id nullable; unique (wishlist_id, product_id, variant_id) |
-
-### Orders [Phase 4]
-
-| Table | Key columns and constraints |
-| --- | --- |
-| orders | uuid unique, number unique, shopper_account_id, status, payment_status, fulfilment_status, payment_method (razorpay, cod, ...), currency char(3), subtotal, discount_total, shipping_total, taxable_total, cgst_total, sgst_total, igst_total, tax_total, grand_total, supply_type (intra, inter), place_of_supply_state_code, coupon_code nullable, idempotency_key unique, placed_at |
-| order_items | order_id, variant_id nullable, product_name, variant_label, sku, hsn_code, quantity, unit_price, discount, taxable_value, gst_rate, cgst_amount, sgst_amount, igst_amount, line_total (all snapshots) |
-| order_addresses | order_id, type (shipping, billing), copied address fields including state_code and gstin |
-| order_status_histories | order_id, from_status, to_status, user_id nullable, note, created_at |
-| tax_invoices [Phase 5] | order_id unique, invoice_number unique, financial_year, issued_at (numbering format to confirm) |
-
-Order lifecycle: pending_payment → confirmed → processing → packed → shipped →
-out_for_delivery → delivered; also cancelled, payment_failed, returned, refunded.
-Cash on delivery orders skip pending_payment and start at confirmed.
-
-### Payments [Phase 4] (D3)
-
-| Table | Key columns and constraints |
-| --- | --- |
-| payments | order_id, gateway (razorpay, cod, stripe, fake), gateway_order_id, gateway_payment_id, amount, currency, status, method, raw payload; unique (gateway, gateway_payment_id) |
-| payment_webhook_events | gateway, event_id, type, payload, processed_at; unique (gateway, event_id) |
-| refunds | payment_id, amount, reason, status, gateway_refund_id unique nullable, requested_by, processed_at |
-
-### Shipping [Phase 4] (D6)
-
-| Table | Key columns and constraints |
-| --- | --- |
-| shipping_methods | name, code unique, driver (flat; courier drivers later), rate decimal, free_over_amount nullable, is_cod_available, is_active, position |
-| shipments | order_id, shipping_method_id, carrier, tracking_number, tracking_url, status, shipped_at, delivered_at |
-
-### Marketing and reviews [Phase 4–5]
-
-| Table | Key columns and constraints |
-| --- | --- |
-| coupons | code unique, type (percent, fixed), value, min_subtotal, max_discount, usage_limit, per_customer_limit, starts_at, ends_at, is_active |
-| coupon_usages | coupon_id, shopper_account_id, order_id; index (coupon_id, shopper_account_id) |
 | banners | title, image_path, link, position, starts_at, ends_at, is_active |
 | product_reviews | product_id, shopper_account_id, order_item_id nullable, rating tinyint, title, body, status (pending, approved, rejected); unique (product_id, shopper_account_id) |
 
+Coupons themselves were built in Phase 4; Phase 5 adds their admin screen.
+
 ### Notifications
 
-Reuse the existing `notifications` table (polymorphic, works for `ShopperAccount`).
-A separate `notification_logs` table is added only if delivery auditing is required.
+Shopper order notifications (Phase 4) use the existing `notifications` table
+(polymorphic, works for `ShopperAccount`). A separate `notification_logs` table is added
+only if delivery auditing is required.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Payment\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Payment\Exceptions\GatewayException;
 use App\Modules\Payment\Exceptions\PaymentRuleViolation;
 use App\Modules\Payment\Services\PaymentGatewayManager;
 use App\Modules\Payment\Services\PaymentService;
@@ -33,6 +34,9 @@ class PaymentWebhookController extends Controller
             );
         } catch (PaymentRuleViolation $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 400);
+        } catch (GatewayException) {
+            // A driver that may not run here (the fake gateway in production).
+            return response()->json(['success' => false, 'message' => 'Unknown gateway.'], 404);
         }
 
         return response()->json(['success' => true, 'message' => $new ? 'Received.' : 'Already received.']);

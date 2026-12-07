@@ -7,6 +7,7 @@ namespace App\Modules\Payment\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Modules\Order\Http\Controllers\Api\ShopperOrderController;
 use App\Modules\Order\Http\Resources\OrderResource;
+use App\Modules\Payment\Models\Payment;
 use App\Modules\Payment\Services\PaymentService;
 use App\Modules\Shared\Concerns\ApiResponses;
 use Illuminate\Http\JsonResponse;
@@ -42,10 +43,14 @@ class PaymentController extends Controller
 
         $order = ShopperOrderController::findOwn($request, $data['order_id']);
         $order = $this->payments->verify($order, $data['gateway_order_id'], $data['gateway_payment_id'], $data['signature']);
+        $payment = Payment::query()->where('order_id', $order->id)->where('gateway_payment_id', $data['gateway_payment_id'])->first();
 
-        return $this->success(
-            new OrderResource($order->load(['items', 'addresses', 'histories'])),
-            $order->payment_status->value === 'paid' ? 'Payment received. Your order is confirmed.' : 'Payment not completed.',
-        );
+        $message = match (true) {
+            $payment !== null && $this->payments->isOrphan($payment, $order) => 'We received this payment after the order was closed or already paid. It is being refunded automatically.',
+            $order->payment_status->value === 'paid' => 'Payment received. Your order is confirmed.',
+            default => 'Payment not completed.',
+        };
+
+        return $this->success(new OrderResource($order->load(['items', 'addresses', 'histories'])), $message);
     }
 }

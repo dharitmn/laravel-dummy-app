@@ -9,7 +9,7 @@ use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -69,8 +69,10 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
-        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
-            if ($request->is('api/*')) {
+        // Also policies that deny as not found (Response::denyAsNotFound() raises a plain
+        // HttpException with status 404).
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if ($request->is('api/*') && $e->getStatusCode() === 404) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Resource not found.',

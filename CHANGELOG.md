@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Project continuity documentation: `CLAUDE.md` and `docs/ecommerce/` (overview, architecture, database schema, API, status, decisions, known issues, next steps).
 - Laravel Telescope for local development (never registered inside the mobile app).
 - Shopper accounts with their own login: `POST /api/v1/register`, `/login`, `/logout`, `GET /api/v1/me`.
-- Staff API under `/api/v1/admin` (legacy `/api/v1` paths still work for installed apps).
+- Staff API under `/api/v1/admin`.
 - Staff roles super-admin, product-manager, inventory-manager, order-manager, support, marketing; `php artisan staff:grant-super-admin`.
 - Store settings for India: INR, seller GSTIN and GST state, GST and cash-on-delivery options.
 - MySQL test suite (`composer test-mysql`).
@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Low-stock alerts (in-app and email) to staff who can adjust stock; a store-wide low-stock threshold setting.
 - Stock column on the product page and low and out-of-stock counts on the dashboard.
 - Inventory permissions, given to the inventory-manager role (and view-only to product managers).
+- Shopper API: profile, password change and reset, address book, product catalog and search, guest and shopper cart, wishlist, coupons, checkout quote with GST, order placement, order history and cancellation.
+- Online payments through Razorpay with server-side verification, webhooks, automatic refunds of late payments and expiry of unpaid orders; cash on delivery.
+- Shipping methods administration under `/shipping-methods`.
+- Staff order API under `/api/v1/admin/orders`: status updates with tracking, cancellation, returns and refunds; order email updates for shoppers.
+- Order and refund permissions, given to the order-manager role (and view-only to support).
 
 ### Changed
 - Upgraded to NativePHP Mobile 4.6.1 with PHP `^8.4`; the app boots in WebView mode at `/mobile/dashboard`.
@@ -28,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mobile login shows the underlying error when `APP_DEBUG` is on.
 - API tokens now carry an audience (staff or shopper) and expire (staff 30 days, shopper 60 days).
 - Default currency is INR.
-- The admin sidebar is grouped into Catalog, Inventory, CRM and System sections.
+- The admin sidebar is grouped into Catalog, Inventory, Sales, CRM and System sections.
 - Role permissions are only ever added by updates; changes made in the roles screen are kept.
 
 ### Fixed
@@ -36,6 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Telescope crashed the mobile app (`gethostname()` missing on Android PHP).
 - Settings failed to load from the database cache after the first request.
 - The dashboard showed CRM figures and project names to staff without CRM access.
+
+### Removed
+- The legacy staff API paths directly under `/api/v1` (staff apps use `/api/v1/admin` since Phase 1).
 
 ## [1.1.0] - 2026-08-11
 

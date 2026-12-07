@@ -32,7 +32,7 @@ because `glob()` fails inside the NativePHP runtime on Android. Route files (A11
 | --- | --- | --- | --- |
 | `routes/web.php` | Blade/Livewire pages | as written (staff routes use `auth:web`) | as written |
 | `routes/mobile.php` | staff mobile Blade screens | as written | `mobile.*` |
-| `routes/api.php` | staff API | `/api/v1/admin` and legacy `/api/v1` (until Phase 4) | `api.admin.*`, `api.*` |
+| `routes/api.php` | staff API | `/api/v1/admin` (the legacy `/api/v1` mount was removed in Phase 4.1) | `api.admin.*` |
 | `routes/customer-api.php` | shopper API | `/api/v1` | `api.shop.*` |
 
 The provider adds the prefix, the name prefix and the `api` middleware group; API route
@@ -40,7 +40,14 @@ files must not add `api/v1` themselves.
 
 | Module | Responsibility |
 | --- | --- |
-| Account | `ShopperAccount` model, shopper registration and token login API (Phase 1) |
+| Account | `ShopperAccount` model, shopper registration and token login API (Phase 1); profile, password change and reset, address book with GST state codes (Phase 4) |
+| Cart | Guest and shopper carts priced from the live catalog, guest token, merge on login (Phase 4, A19) |
+| Wishlist | Shopper wishlist (Phase 4) |
+| Shipping | Shipping methods with soft delete, `ShippingProvider` contract with the flat-rate driver, admin screens under `/shipping-methods` (Phase 4) |
+| Marketing | Coupons and coupon usage (`CouponService`); no admin screen yet (Phase 4, A18, K30) |
+| Checkout | `TaxService` (GST), `PricingService` (quote), `OrderPlacementService` (idempotent order placement with stock locking) (Phase 4, A18) |
+| Order | Orders, items, address snapshots, status history, shipments, `OrderLifecycleService` (fulfilment, cancellation, returns), shopper and staff order APIs, order notifications (Phase 4, A16) |
+| Payment | `PaymentGateway` contract with Razorpay and fake drivers, `PaymentService` (intent, verify, webhooks, expiry, orphan refunds), `RefundService`, webhook ledger and job (Phase 4, A17) |
 | Auth | Staff web login, password reset, email verification, staff API token login, failed-login activity log |
 | Catalog | HSN codes and GST rates, category tree, brands, attributes and values, products, variants, images, publish workflow; admin screens under `/catalog` (Phase 2, rules in A13) |
 | Inventory | Default warehouse, stock per variant and warehouse, `StockService` (locked adjustments, stock counts, append-only ledger, low-stock alerts), admin screens under `/inventory` (Phase 3, rules in A15) |
@@ -52,7 +59,7 @@ files must not add `api/v1` themselves.
 | Customer | CRM leads/accounts (not shoppers). To be retired (D1) |
 | Project | CRM projects linked to CRM customers. To be retired (D1) |
 | Mobile | Staff mobile app screens (Blade in WebView) and `ApiClient`. To be replaced (D4) |
-| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository`, `TokenAudience` enum, `EnsureTokenAudience` middleware (alias `audience`), `Support\Money` (₹ with Indian digit grouping, percentages), `Exceptions\BusinessRuleViolation` (base of the catalog and inventory rule errors) |
+| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository`, `TokenAudience` enum, `EnsureTokenAudience` middleware (alias `audience`), `Support\Money` (₹ with Indian digit grouping, percentages), `Exceptions\BusinessRuleViolation` (base of every module's rule errors: catalog, inventory, cart, coupon, checkout, order, payment) |
 
 Other application code: `app/Livewire/` (CustomersTable, ProjectsTable, UsersTable,
 NotificationBell, Catalog/ProductsTable, Catalog/BrandsTable, Catalog/HsnCodesTable,
@@ -155,15 +162,8 @@ Follow the existing `app/Modules/<Module>` layout:
 
 | Module | Responsibility |
 | --- | --- |
-| Account | `ShopperAccount` model, `customer` guard, registration, login, profile, addresses |
-| Catalog | Built in Phase 2 (see section 1). Phase 4 adds the public catalog API on the same services |
-| Inventory | Built in Phase 3 (see section 1). Phase 4 adds reservations and sales on the same `StockService` |
-| Cart | Guest and shopper carts, merge on login, wishlist |
-| Checkout | Pricing, GST tax service, shipping charges, coupons, quote, order placement |
-| Order | Order lifecycle, status history, cancellation, returns, tax invoices |
-| Payment | Gateway contract and drivers, verification, webhooks, refunds |
-| Shipping | Shipping methods, `ShippingProvider` contract, shipments, tracking |
-| Marketing | Coupons, discounts, banners, featured products |
+| Account, Catalog, Inventory, Cart, Wishlist, Checkout, Order, Payment, Shipping | Built (Phases 1–4, see section 1). Still to come on them: the storefront `customer` guard pages (Phase 6), GST tax invoices (Order, Phase 5), courier integrations (Shipping, later) |
+| Marketing | Coupons built in Phase 4; admin screens, discounts, banners and featured products in Phase 5 |
 | Review | Product reviews and ratings |
 | Storefront | Customer-facing website pages and layout |
 
@@ -183,22 +183,27 @@ Follow the existing `app/Modules/<Module>` layout:
   later phase adds its module's permissions in `resource.action` form and grants them to
   the matching commerce role, additively (D7): a seeder constant pair plus one migration
   that calls `RolePermissionSeeder::grant()`. Phase 2 did this for the catalog, Phase 3 for
-  inventory.
+  inventory, Phase 4 for shipping methods, orders and refunds (A16).
 
-### Payments (D3)
+### Payments (D3, A17) — built in Phase 4
 
 ```
-CheckoutService -> PaymentGateway contract -> RazorpayGateway | CashOnDeliveryGateway | FakeGateway
-                                              (StripeGateway later)
-Webhook controller -> verify signature -> record event (unique event id) -> job -> PaymentService
+PaymentController (intent, verify) -> PaymentService -> PaymentGatewayManager -> RazorpayGateway | FakeGateway
+                                                                                 (StripeGateway later)
+PaymentWebhookController -> verify signature -> payment_webhook_events (unique event id)
+                         -> ProcessPaymentWebhook job -> PaymentService::processWebhook -> apply()
+Scheduler: orders:expire-unpaid (every 5 min) -> PaymentService::expireOverdue
+OrderLifecycleService / staff refunds -> RefundService -> gateway refund (idempotency key)
 ```
 
 - The server creates the gateway order for the exact payable amount. The client never
   sends an amount.
 - Razorpay amounts are sent in paise; stored amounts stay in rupees as `decimal(12,2)`.
-- Payment status changes only after server-side signature verification or a verified
-  webhook. Duplicate webhooks are ignored by the unique event ledger.
-- Refunds go through the gateway driver and are recorded in `refunds`.
+- Payment status changes only after server-side signature verification plus a gateway
+  read, or a verified webhook. Duplicate webhooks are ignored by the unique event ledger.
+- Cash on delivery is not a driver: the order's `payment_method` is `cod`, and a `cod`
+  payment row is written when the order is delivered (A16).
+- Refunds go through the payment's own driver and are recorded in `refunds`.
 
 ### Tax (D6)
 
@@ -209,7 +214,10 @@ Webhook controller -> verify signature -> record event (unique event id) -> job 
    `tax.prices_include_gst`.
 3. Compare the shipping address `state_code` with `store.state_code`: if equal, split into
    CGST and SGST at half the rate each; otherwise apply IGST.
-4. Round each amount to two decimals per line, and store all values on the order item.
+4. Work in integer paise; CGST and SGST are always equal, and rounding goes into the
+   taxable value. Store all values on the order item (A18).
+5. Shipping: GST at `tax.shipping_gst_rate` is added on top of the charge when that setting
+   is filled; the same place-of-supply rule applies.
 
 No rate or charge is written in code; all come from `hsn_codes`, `settings` and
 `shipping_methods`.
@@ -217,13 +225,13 @@ No rate or charge is written in code; all come from `hsn_codes`, `settings` and
 ### Inventory (A7, D6)
 
 - One default warehouse at launch; all stock tables are keyed by warehouse (built in
-  Phase 3, A15). `StockService` already locks one row per change; Phase 4 adds a method
-  that locks several rows in ascending ID order for an order.
-- Checkout locks the relevant `inventories` rows with `FOR UPDATE` in ascending ID order
-  inside the order transaction, checks `on_hand - reserved`, then writes the change and a
-  `stock_movements` row.
-- Online payments reserve stock while pending; a scheduled job releases expired
-  reservations. Cash on delivery orders deduct stock at confirmation. Carts never reserve.
+  Phase 3, A15). Since Phase 4, `StockService::reserve`, `release`, `sell` and `restock`
+  change several variants for one order: they lock the `inventories` rows with
+  `FOR UPDATE` in ascending variant order inside the order transaction, check every line
+  before changing any, then write the changes and one `stock_movements` row per variant.
+- Online payments reserve stock while pending; `orders:expire-unpaid` releases expired
+  reservations. Cash on delivery orders sell the stock when placed. Cancellations and
+  returns put stock back through `restock`. Carts never reserve.
 
 ### CRM retirement (D1)
 

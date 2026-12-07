@@ -19,7 +19,7 @@ abstract class BusinessRuleViolation extends RuntimeException
 {
     public function render(Request $request): JsonResponse|RedirectResponse
     {
-        if ($request->expectsJson()) {
+        if ($request->expectsJson() || $request->is('api/*')) {
             return response()->json([
                 'success' => false,
                 'message' => $this->getMessage(),
