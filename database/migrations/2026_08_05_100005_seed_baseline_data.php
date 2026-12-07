@@ -18,6 +18,13 @@ return new class extends Migration
         (new RolePermissionSeeder)->run();
         (new SettingsSeeder)->run();
 
+        // Phones run every migration against their own SQLite database. Staff log in
+        // to the server, never to the phone's local database, so the default admin
+        // account must not be created there (docs/ecommerce/KNOWN_ISSUES.md K3).
+        if ($this->runningInsideNativeShell()) {
+            return;
+        }
+
         if (User::query()->count() === 0) {
             $admin = User::query()->create([
                 'name' => 'Admin User',
@@ -32,5 +39,10 @@ return new class extends Migration
     public function down(): void
     {
         // Baseline data is left in place on rollback.
+    }
+
+    private function runningInsideNativeShell(): bool
+    {
+        return (bool) env('NATIVEPHP_RUNNING') || getenv('NATIVEPHP_PLATFORM') !== false;
     }
 };
