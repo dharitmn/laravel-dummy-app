@@ -22,7 +22,7 @@ class DashboardController extends Controller
         return view('dashboard.index', [
             'stats' => $this->dashboard->stats($user),
             'activity' => $this->dashboard->recentActivity($user),
-            'deadlines' => $this->dashboard->upcomingDeadlines(),
+            'deadlines' => $this->dashboard->upcomingDeadlines($user),
         ]);
     }
 }

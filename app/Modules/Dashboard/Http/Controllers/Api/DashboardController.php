@@ -26,7 +26,7 @@ class DashboardController extends Controller
         return $this->success([
             'stats' => $this->dashboard->stats($user),
             'recent_activity' => $this->dashboard->recentActivity($user),
-            'upcoming_deadlines' => ProjectResource::collection($this->dashboard->upcomingDeadlines()),
+            'upcoming_deadlines' => ProjectResource::collection($this->dashboard->upcomingDeadlines($user)),
         ]);
     }
 }

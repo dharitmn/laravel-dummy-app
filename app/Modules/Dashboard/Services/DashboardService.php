@@ -15,31 +15,36 @@ class DashboardService
 {
     /**
      * Aggregate the numbers shown on both the web dashboard and mobile home.
+     * CRM numbers are null for users who may not see customers or projects (for
+     * example the catalog roles), the same way users_total already works.
      *
      * @return array<string, mixed>
      */
     public function stats(User $user): array
     {
-        $projectsByStatus = Project::query()
+        $customers = $user->can('customers.view');
+        $projects = $user->can('projects.view');
+
+        $projectsByStatus = ! $projects ? collect() : Project::query()
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
 
         return [
-            'customers_total' => Customer::query()->count(),
-            'customers_active' => Customer::query()->where('status', CustomerStatus::Active)->count(),
-            'customers_leads' => Customer::query()->where('status', CustomerStatus::Lead)->count(),
-            'projects_total' => (int) $projectsByStatus->sum(),
-            'projects_by_status' => collect(ProjectStatus::cases())
+            'customers_total' => $customers ? Customer::query()->count() : null,
+            'customers_active' => $customers ? Customer::query()->where('status', CustomerStatus::Active)->count() : null,
+            'customers_leads' => $customers ? Customer::query()->where('status', CustomerStatus::Lead)->count() : null,
+            'projects_total' => $projects ? (int) $projectsByStatus->sum() : null,
+            'projects_by_status' => ! $projects ? collect() : collect(ProjectStatus::cases())
                 ->mapWithKeys(fn (ProjectStatus $status) => [
                     $status->value => (int) ($projectsByStatus[$status->value] ?? 0),
                 ]),
-            'projects_overdue' => Project::query()
+            'projects_overdue' => ! $projects ? null : Project::query()
                 ->whereNotNull('due_date')
                 ->whereDate('due_date', '<', today())
                 ->whereNotIn('status', [ProjectStatus::Completed, ProjectStatus::Cancelled])
                 ->count(),
-            'my_open_projects' => Project::query()
+            'my_open_projects' => ! $projects ? null : Project::query()
                 ->where('assigned_to', $user->id)
                 ->whereNotIn('status', [ProjectStatus::Completed, ProjectStatus::Cancelled])
                 ->count(),
@@ -71,10 +76,15 @@ class DashboardService
     }
 
     /**
-     * Projects closest to their deadline, for the dashboard side panel.
+     * Projects closest to their deadline, for the dashboard side panel. Empty for
+     * users who may not see projects.
      */
-    public function upcomingDeadlines(int $limit = 5)
+    public function upcomingDeadlines(User $user, int $limit = 5)
     {
+        if (! $user->can('projects.view')) {
+            return collect();
+        }
+
         return Project::query()
             ->with(['customer:id,uuid,name'])
             ->whereNotNull('due_date')
