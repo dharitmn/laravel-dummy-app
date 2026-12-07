@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Models\User;
+use App\Modules\Account\Models\ShopperAccount;
 use App\Modules\Account\Models\ShopperAddress;
+use App\Modules\Account\Policies\ShopperAccountPolicy;
 use App\Modules\Account\Policies\ShopperAddressPolicy;
 use App\Modules\Auth\Listeners\LogFailedLogin;
 use App\Modules\Catalog\Models\Attribute;
@@ -56,6 +58,7 @@ class ModuleServiceProvider extends ServiceProvider
         Product::class => ProductPolicy::class,
         Inventory::class => InventoryPolicy::class,
         Order::class => OrderPolicy::class,
+        ShopperAccount::class => ShopperAccountPolicy::class,
         ShopperAddress::class => ShopperAddressPolicy::class,
         ShippingMethod::class => ShippingMethodPolicy::class,
     ];
