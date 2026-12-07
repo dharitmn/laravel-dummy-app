@@ -85,6 +85,24 @@ class RefundService
     }
 
     /**
+     * Staff refund against an order (admin screen and staff API). Refunds the given online
+     * payment, or the oldest one that still has money left. $clientKey is the key the
+     * client sent; it is scoped to the order and hashed to fit refunds.idempotency_key.
+     */
+    public function refundOrder(Order $order, int $amount, string $reason, User $staff, string $clientKey, ?string $paymentUuid = null): Refund
+    {
+        $payment = Payment::query()
+            ->where('order_id', $order->id)
+            ->where('gateway', '!=', 'cod')
+            ->whereIn('status', [Payment::CAPTURED, Payment::PARTIALLY_REFUNDED])
+            ->when($paymentUuid, fn ($query, string $uuid) => $query->where('uuid', $uuid))
+            ->oldest('captured_at')
+            ->first() ?? throw new PaymentRuleViolation('This order has no online payment that can be refunded.');
+
+        return $this->refund($payment, $amount, $reason, $staff, 'staff-'.substr(hash('sha256', $order->uuid.'|'.$clientKey), 0, 58));
+    }
+
+    /**
      * Status update from a refund webhook. Unknown refunds are ignored.
      */
     public function sync(GatewayRefund $result): void

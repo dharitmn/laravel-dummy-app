@@ -24,6 +24,10 @@ class SettingsSeeder extends Seeder
         ['key' => 'store.legal_name', 'value' => '', 'group' => 'store', 'type' => 'string'],
         ['key' => 'store.gstin', 'value' => '', 'group' => 'store', 'type' => 'string'],
         ['key' => 'store.state_code', 'value' => '', 'group' => 'store', 'type' => 'string'],
+        // Registered address printed on GST invoices (Phase 5).
+        ['key' => 'store.address', 'value' => '', 'group' => 'store', 'type' => 'string'],
+        // GST invoice numbers: PREFIX-YYYY-NNNNNN, e.g. INV-2627-000001 (decision D8).
+        ['key' => 'invoice.prefix', 'value' => 'INV', 'group' => 'invoice', 'type' => 'string'],
 
         // Indian retail prices (MRP) are normally quoted inclusive of all taxes.
         ['key' => 'tax.prices_include_gst', 'value' => '1', 'group' => 'tax', 'type' => 'boolean'],

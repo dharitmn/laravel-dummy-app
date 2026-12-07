@@ -16,6 +16,11 @@ return [
     // link). Receives ?token=...&email=... . Never the staff reset page (K18).
     'password_reset_url' => env('SHOP_PASSWORD_RESET_URL', rtrim((string) env('APP_URL', 'http://localhost'), '/').'/shop/reset-password'),
 
+    // The store's business time zone. Dates stay stored in UTC; this zone decides the
+    // Indian financial year of an invoice (April to March) and how admin screens and
+    // invoices show dates (decision D8).
+    'timezone' => env('SHOP_TIMEZONE', 'Asia/Kolkata'),
+
     // Most units of one variant in a cart line.
     'max_quantity_per_line' => (int) env('SHOP_MAX_QUANTITY_PER_LINE', 10),
 

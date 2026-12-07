@@ -19,7 +19,7 @@ class UpdateSettingsRequest extends FormRequest
     {
         $settings = (array) $this->input('settings', []);
 
-        foreach (['app.currency', 'store.gstin'] as $key) {
+        foreach (['app.currency', 'store.gstin', 'invoice.prefix'] as $key) {
             if (isset($settings[$key]) && is_string($settings[$key])) {
                 $settings[$key] = strtoupper(trim($settings[$key]));
             }
@@ -51,6 +51,9 @@ class UpdateSettingsRequest extends FormRequest
             'app.currency' => ['required', 'regex:/^[A-Z]{3}$/'],
             'store.gstin' => ['nullable', 'regex:'.config('india.gstin_pattern')],
             'store.state_code' => ['nullable', Rule::in(array_keys(config('india.gst_states')))],
+            'store.address' => ['nullable', 'string', 'max:500'],
+            // At most 4 characters keeps invoice numbers within GST's 16-character limit (D8).
+            'invoice.prefix' => ['required', 'regex:/^[A-Z0-9]{1,4}$/'],
             'tax.prices_include_gst' => ['nullable', 'boolean'],
             'tax.shipping_gst_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'payments.cod_enabled' => ['nullable', 'boolean'],
