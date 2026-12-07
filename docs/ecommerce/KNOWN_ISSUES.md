@@ -48,8 +48,10 @@ the `/home` native route is parked.
 
 **K9. Premium plugins are not installed.**
 Biometrics, push notifications, geolocation and secure storage facades exist in core but
-do nothing without paid plugins (decision D5). Their calls in
-`app/Livewire/Mobile/DeviceSettings.php` are wrapped in `rescue()` and silently fail.
+do nothing without paid plugins. Their calls in `app/Livewire/Mobile/DeviceSettings.php`
+are wrapped in `rescue()` and silently fail. The purchase is deferred (D5). Until then the
+customer app keeps its token in the on-device session, which is acceptable for testing
+only: secure storage is a release gate in Phase 8.
 
 **K10. `APP_URL` is replaced on the phone.**
 The shell overrides `APP_URL` to `http://127.0.0.1`. The phone reaches the server through

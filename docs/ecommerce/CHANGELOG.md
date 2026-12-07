@@ -4,6 +4,18 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-07 — Phase 0: owner decisions recorded
+
+- Recorded owner decisions D1–D6 as Approved in `DECISIONS.md`, each with an
+  implementation approach: CRM retired by flags with data preserved, `shopper_accounts`
+  with a `customer` guard, India/INR with Razorpay and cash on delivery, customer app
+  replacing the staff app, premium plugins deferred with secure storage as a release gate,
+  one warehouse with GST (CGST/SGST/IGST) and flat-rate shipping.
+- Updated `PROJECT_OVERVIEW.md`, `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`,
+  `API_DOCUMENTATION.md`, `IMPLEMENTATION_STATUS.md`, `NEXT_STEPS.md`, `KNOWN_ISSUES.md`
+  and `CLAUDE.md` to match.
+- No application code, migrations or data were changed. Phase 1 waits for owner review.
+
 ## 2026-12-07 — Phase 0: housekeeping and continuity system
 
 - Reviewed uncommitted work on `upgrade/nativephp-mobile-v4`.

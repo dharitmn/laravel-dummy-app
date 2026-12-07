@@ -4,7 +4,12 @@ Status values: **Approved** (act on it), **Pending** (do not act; ask the projec
 **Superseded** (kept for history). Add new decisions at the end with the next number.
 Never change an Approved decision silently: add a new decision that supersedes it.
 
-## Approved
+Each owner decision lists the owner's direction first, then the **implementation
+approach** chosen by the technical lead to carry it out. The direction is binding. The
+implementation approach may be refined during the phase that builds it, and any change
+must be recorded here.
+
+## Architecture decisions
 
 ### A1. Evolve the existing codebase — Approved 2026-12-07
 
@@ -28,35 +33,34 @@ repository classes; existing repositories stay as they are.
 
 Schema changes add tables and columns only, until a decision approves otherwise. Every
 migration must run on MySQL and SQLite, because tests use SQLite in memory and every
-phone runs `migrate --force` on its own SQLite database.
+phone runs `migrate --force` on its own SQLite database. Any destructive step needs a
+documented backup and rollback plan approved by the owner (see D1).
 
 ### A5. Phase order: engine before storefront — Approved 2026-12-07
 
 0 housekeeping → 1 foundation → 2 catalog → 3 inventory → 4 commerce engine and
 customer API → 5 admin sales operations and dashboard → 6 storefront (can run in
-parallel with 5) → 7 customer mobile app → 8 production readiness. The storefront and
-mobile app call the engine's services, and the dashboard needs orders, so they come later.
+parallel with 5) → 7 customer mobile app → 8 production readiness.
 
 ### A6. Payments through a gateway contract, not Cashier — Approved 2026-12-07
 
-Order payments go through an application gateway contract with drivers (Stripe,
-Razorpay, cash on delivery, and a fake driver for tests). Laravel Cashier stays installed
-but unused for checkout: it targets subscriptions and invoices for a billable user and
-does not cover Razorpay, cash on delivery or guest checkout. Removing Cashier needs its
-own decision.
+Order payments go through an application gateway contract with drivers. Laravel Cashier
+stays installed but unused for checkout: it targets subscriptions and invoices for a
+billable user and does not cover Razorpay, cash on delivery or guest checkout. Removing
+Cashier needs its own decision. Driver order is set by D3.
 
 ### A7. Commerce integrity rules — Approved 2026-12-07
 
 - Money in `decimal(12,2)` with a currency code on each order.
 - Every product has at least one variant; SKU unique; stock per variant per warehouse.
-- Order items and addresses are snapshots.
+- Order items and addresses are snapshots, including tax values.
 - Order, payment and shipment statuses are independent, with status history.
 - Checkout locks inventory rows (`FOR UPDATE`, fixed order) inside a transaction.
   Stock is reserved only while an online payment is pending, with expiry. Carts never
   reserve stock.
 - Idempotency: unique gateway payment IDs, a webhook event ledger with unique event IDs,
   a checkout idempotency key.
-- Prices and totals are always computed on the server.
+- Prices, tax and totals are always computed on the server.
 
 ### A8. Continuity system in the repository — Approved 2026-12-07
 
@@ -64,48 +68,132 @@ own decision.
 first and updates status, next steps and changelog before ending. Nothing depends on
 Claude conversation history or account memory.
 
-## Pending — awaiting project owner confirmation
+## Owner decisions
 
-Do not implement anything that depends on these until they are marked Approved.
+### D1. Retire the CRM, preserve its data — Approved 2026-12-07
 
-### D1. Fate of the CRM `customers` and `projects` modules — Pending
+**Owner direction:** retire the existing CRM (customers and projects) from the active
+application. Preserve the CRM tables and historical data. Do not delete records. Archive
+the CRM modules safely. Remove CRM navigation only after the migration is verified.
+Introduce a separate e-commerce shopper account system.
 
-The existing `customers` table holds CRM leads, not shoppers, and `projects` depends on it.
-- Recommendation: keep both untouched during the transformation, then retire them after
-  launch through a documented freeze, export and archive migration.
-- Alternative: keep them permanently under a "CRM" menu.
-- Consequence for D2: the shopper table cannot be named `customers` while the CRM table
-  exists, unless the CRM table is renamed first.
+**Implementation approach:**
+- The `customers` and `projects` tables, their rows and their activity log entries are
+  never dropped, truncated or renamed. No foreign key from new tables points at them.
+- Shoppers live in the new `shopper_accounts` table (D2), so there is no name clash.
+- The CRM modules stay in the codebase. Retirement is done with configuration flags, not
+  code deletion: `crm.web_enabled` (web pages, sidebar links, dashboard widgets) and
+  `crm.api_enabled` (CRM API routes used by the staff mobile app). Both default to
+  `true` until their retirement step.
+- **Web retirement (end of Phase 5):** after the e-commerce admin and dashboard are live
+  and verified, back up the CRM tables, then set `crm.web_enabled=false`.
+- **API retirement (Phase 7):** when the customer app replaces the staff app (D4), set
+  `crm.api_enabled=false`.
+- **Backup before each step:** a dump of `customers`, `projects` and the CRM rows of
+  `activity_log` and `notifications`, stored outside the repository, with the restore
+  command written in the phase notes.
+- **Rollback:** set the flag back to `true`. No data was changed, so nothing needs restoring.
+- Permanent removal of CRM code or tables needs a new owner decision.
 
-### D2. Shopper identity — Pending
+### D2. Separate shopper accounts and guard — Approved 2026-12-07
 
-- Recommendation: a separate authenticatable model and a dedicated `customer`/shopper
-  guard (session for the storefront, abilities-scoped Sanctum tokens for the app). Staff
-  stay in `users`. Shoppers then cannot reach staff code paths by construction.
-- Alternative: shoppers in `users` with a `customer` role.
+**Owner direction:** keep `users` for admin and staff. Create `shopper_accounts` for
+e-commerce customers. Session authentication for the website. Sanctum tokens with
+abilities and expiration for the mobile app. Enforce data ownership and strict
+admin/customer separation.
 
-### D3. Market, currency and first payment gateway — Pending
+**Implementation approach:**
+- Model `App\Modules\Account\Models\ShopperAccount`, table `shopper_accounts`.
+- Auth guard `customer` (session driver) with user provider `shopper_accounts`. Staff keep
+  the `web` guard and the `users` provider.
+- Password broker `shopper_accounts` with its own table `shopper_password_reset_tokens`,
+  so staff and shopper resets never share rows.
+- Mobile tokens: Sanctum personal access tokens issued to `ShopperAccount` with the
+  `shopper` ability and an expiry. Staff tokens get the `staff` ability and an expiry.
+  Route groups require the matching ability, so a shopper token is rejected on staff routes
+  and the other way round.
+- Shoppers get no Spatie roles. Ownership policies check that every address, cart, order
+  and review belongs to the authenticated shopper.
+- Staff session (`web`) and shopper session (`customer`) are separate guards; being
+  logged in to one gives no access to the other.
 
-Settings say `USD` and `.env` has Stripe keys, while the brief asks for Razorpay and cash
-on delivery, which suggests India and INR. Needed: the store currency, the launch
-market(s), and which gateway is built first. Not needed until Phase 4.
+### D3. India, INR, Razorpay and cash on delivery — Approved 2026-12-07
 
-### D4. Current staff mobile app — Pending
+**Owner direction:** target the Indian market. Default currency INR (₹). First payment
+gateway Razorpay; also cash on delivery. Keep the gateway architecture extensible for
+Stripe later. Support GST, payment verification, refunds and webhooks.
 
-- Recommendation: retire the staff app in favour of the customer shopping app, and move
-  the staff API under `/api/v1/admin/*` when the customer API is introduced.
-- Alternative: maintain two separate mobile apps.
+**Implementation approach:**
+- Store settings: `app.currency` becomes `INR`; prices display as ₹ with Indian number
+  formatting. Existing environments are updated by a settings migration that changes the
+  value only if it is still the old default `USD`.
+- Gateway drivers in build order: `fake` (tests), `razorpay`, `cod`. `stripe` comes later
+  through the same contract and the already-installed `stripe/stripe-php`.
+- Razorpay flow: create a Razorpay order on the server for the exact payable amount (in
+  paise), verify the checkout signature on the server, and treat the webhook as the source
+  of truth for final status. Webhooks are verified with the webhook secret and deduplicated
+  by event ID. Refunds go through the Razorpay refunds API. Verify every API detail against
+  Razorpay's current documentation when Phase 4 starts.
+- Cash on delivery: the order is confirmed without an online payment; the payment record
+  is settled when delivery is marked complete. Cash on delivery can be limited by settings
+  (for example a maximum order value).
+- Keys come from `.env` (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`,
+  `RAZORPAY_WEBHOOK_SECRET`), never from code, and are removed from the mobile bundle.
 
-### D5. NativePHP premium plugins — Pending
+### D4. Replace the staff mobile app with a customer app — Approved 2026-12-07
 
-Push notifications (Firebase), biometric login, geolocation and secure token storage need
-paid plugins from plugins.nativephp.com. Needed: whether to buy them (individually or via
-the Ultra subscription) before Phase 7.
+**Owner direction:** replace the staff mobile app with a customer shopping app. Preserve
+the existing implementation in Git. Retire the staff screens from the active mobile app.
+Build the customer app with NativePHP Mobile on the shared backend and customer APIs.
+Keep staff and customer authentication completely separate.
 
-### D6. Warehouses, tax and shipping model — Pending
+**Implementation approach:**
+- The staff app keeps working until the customer app is ready (Phase 7).
+- Phase 1 adds the staff API under `/api/v1/admin/*` (same controllers, `staff` ability)
+  and points the staff app's API client at it. The old unprefixed staff routes are removed
+  in Phase 4, when the customer API needs paths such as `/api/v1/profile`.
+- Phase 7: create the Git tag `staff-mobile-app-final` on the last commit that contains
+  the staff screens, then remove the `/mobile/*` staff routes, views and Livewire mobile
+  components from the active app, and build the customer app in their place.
 
-- Recommendation: one default warehouse at launch (schema supports more); a configurable
-  tax model (rate per product or tax class, prices inclusive or exclusive per setting)
-  that can express GST; flat-rate and free-over-threshold shipping methods first, carrier
-  APIs later.
-- Needed: confirmation, and the tax rules for the launch market.
+### D5. Defer the NativePHP premium plugins — Approved 2026-12-07
+
+**Owner direction:** do not buy the premium license yet. Build the core shopping
+experience first. Evaluate secure storage, push notification and biometric plugins.
+Secure token storage must exist before production release. Push and biometrics can follow
+in a later milestone once licensing is approved.
+
+**Implementation approach:**
+- Until secure storage is available, the customer app keeps its API token inside the
+  on-device Laravel session, which lives in the app's private storage. This is acceptable
+  for development and testing only.
+- **Release gate:** Phase 8 cannot publish the app until tokens are held in secure storage
+  (the `nativephp/mobile-secure-storage` plugin or an owner-approved alternative).
+- Phase 7 includes a written evaluation of the secure storage, Firebase push and biometrics
+  plugins (cost, NativePHP v4 compatibility, effort), for the owner's licensing decision.
+- Code that would use these plugins is written so the app still works when they are absent.
+
+### D6. One warehouse, GST, flat-rate shipping — Approved 2026-12-07
+
+**Owner direction:** start with one default warehouse, with a schema that supports many.
+GST-based tax: CGST and SGST for intra-state supply, IGST for inter-state supply.
+Configurable GST rates and HSN codes. Configurable flat-rate shipping first, extensible to
+courier APIs. Do not hardcode tax rates or shipping charges.
+
+**Implementation approach:**
+- Inventory is keyed by variant and warehouse from day one; a single row in `warehouses`
+  is marked default.
+- `hsn_codes` table holds each HSN/SAC code with its GST rate. Each product references
+  an HSN code. Rates are edited in the admin, never in code.
+- Store settings: seller GSTIN, seller state and GST state code, and whether catalogue
+  prices include GST.
+- Tax service: if the shipping address state equals the seller state, split GST into CGST
+  and SGST at half the rate each; otherwise apply IGST at the full rate. Tax is computed
+  per order line and stored on the order item (taxable value, rate, CGST, SGST, IGST).
+- Addresses carry the Indian state and its GST state code, plus an optional buyer GSTIN.
+- Shipping methods are rows in `shipping_methods` (flat rate, optional free-shipping
+  threshold), edited in the admin. Shipping charges are taxed by the same service when a
+  GST rate for shipping is configured. A `ShippingProvider` contract leaves room for
+  courier integrations later.
+- GST tax invoices with sequential numbering are planned for Phase 5. Confirm the
+  numbering format with the owner's accountant before building it.

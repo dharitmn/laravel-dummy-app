@@ -15,6 +15,20 @@ This is a long-term commercial project. Work proceeds in reviewed phases (see
 `IMPLEMENTATION_STATUS.md`). Existing functionality is kept working until a documented
 decision retires it.
 
+## Approved product direction (summary of `DECISIONS.md`, 2026-12-07)
+
+| Topic | Direction |
+| --- | --- |
+| Market | India. Currency INR (₹) |
+| Shoppers | Separate `shopper_accounts` table and `customer` guard; `users` stays for staff |
+| Payments | Razorpay first, cash on delivery, Stripe later through the same gateway contract |
+| Tax | GST: CGST + SGST intra-state, IGST inter-state; rates and HSN codes configurable |
+| Shipping | Configurable flat-rate methods first; courier integrations later |
+| Stock | One default warehouse; schema supports many |
+| CRM | Retired from the active app; tables and data preserved |
+| Mobile | Staff app replaced by a customer shopping app (staff app kept in Git) |
+| Premium NativePHP plugins | Deferred. Secure token storage is required before production release |
+
 ## What exists today (verified 2026-12-07)
 
 An internal portal for staff:
@@ -26,7 +40,8 @@ An internal portal for staff:
   call the central API over HTTP.
 - REST API at `/api/v1` with Sanctum bearer tokens.
 
-No e-commerce code exists yet.
+No e-commerce code exists yet. The CRM and the staff mobile app above keep working until
+their replacements are verified (D1, D4).
 
 ## Technology stack (installed versions)
 

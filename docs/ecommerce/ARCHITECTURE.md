@@ -1,7 +1,8 @@
 # Architecture
 
 Sections marked **Current** describe code that exists. Sections marked **Target** are the
-approved direction and are not built yet. Keep this file in step with the code.
+approved direction (see `DECISIONS.md`) and are not built yet. Keep this file in step with
+the code.
 
 ## 1. Current architecture
 
@@ -35,9 +36,9 @@ because `glob()` fails inside the NativePHP runtime on Android.
 | Settings | Typed key/value settings with caching (`SettingsService`) |
 | Notification | Database + mail notifications, header bell, API |
 | Dashboard | CRM statistics, recent activity, upcoming deadlines |
-| Customer | CRM leads/accounts (not shoppers) |
-| Project | CRM projects linked to CRM customers |
-| Mobile | Staff mobile app screens (Blade in WebView) and `ApiClient` |
+| Customer | CRM leads/accounts (not shoppers). To be retired (D1) |
+| Project | CRM projects linked to CRM customers. To be retired (D1) |
+| Mobile | Staff mobile app screens (Blade in WebView) and `ApiClient`. To be replaced (D4) |
 | Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository` |
 
 Other application code: `app/Livewire/` (CustomersTable, ProjectsTable, UsersTable,
@@ -85,43 +86,119 @@ NotificationBell, Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.p
 - Core facades: Biometrics, Browser, Camera, Device, Dialog, File, Geolocation, Haptics,
   Microphone, MobileWallet, Network, PushNotifications, Scanner, SecureStorage, Share, System.
   Biometrics, PushNotifications (Firebase), Geolocation and SecureStorage need premium
-  plugins that are not installed.
+  plugins that are not installed (purchase deferred, D5).
 - Registered plugins: `nativephp/mobile-camera` only (`app/Providers/NativeServiceProvider.php`).
 - Native routes go in the root `routes/mobile.php`, which the package loads only on device,
   in tests and under `native:*` commands.
 
-## 2. Target architecture (approved direction)
+## 2. Target architecture (approved)
 
 ### Interfaces on one backend
 
 ```
- Admin portal (Livewire)   Storefront (Livewire)   Mobile app (NativePHP)
-          \                        |                       /
-           \                       |              HTTP /api/v1 (Sanctum)
-            +--------- Services and Actions (one implementation) ---------+
-                                   |
-                            Eloquent + MySQL
+ Admin portal          Storefront website         Customer mobile app
+ (Livewire, guard web) (Livewire, guard customer)  (NativePHP, Sanctum 'shopper' token)
+          \                     |                         /
+           \                    |                HTTP /api/v1
+            +------- Services and Actions (one implementation) -------+
+                                |
+                         Eloquent + MySQL
 ```
 
 All three interfaces call the same Services. Controllers and Livewire components stay thin.
 
-### New modules (planned)
+### New modules
 
 Follow the existing `app/Modules/<Module>` layout:
 
 | Module | Responsibility |
 | --- | --- |
-| Catalog | Categories, brands, attributes, products, variants, images, publishing |
+| Account | `ShopperAccount` model, `customer` guard, registration, login, profile, addresses |
+| Catalog | HSN codes, categories, brands, attributes, products, variants, images, publishing |
 | Inventory | Warehouses, stock levels, adjustments, movements, low-stock alerts |
-| Account | Shopper accounts, addresses (identity model pending decision D2) |
 | Cart | Guest and shopper carts, merge on login, wishlist |
-| Checkout | Pricing, tax, shipping, coupons, quote, order placement |
-| Order | Order lifecycle, status history, cancellation, returns |
+| Checkout | Pricing, GST tax service, shipping charges, coupons, quote, order placement |
+| Order | Order lifecycle, status history, cancellation, returns, tax invoices |
 | Payment | Gateway contract and drivers, verification, webhooks, refunds |
-| Shipping | Shipping methods, shipments, tracking |
+| Shipping | Shipping methods, `ShippingProvider` contract, shipments, tracking |
 | Marketing | Coupons, discounts, banners, featured products |
 | Review | Product reviews and ratings |
-| Storefront | Customer-facing website pages |
+| Storefront | Customer-facing website pages and layout |
+
+### Identity and separation (D2)
+
+| Audience | Model and table | Web guard | API token | Authorization |
+| --- | --- | --- | --- | --- |
+| Admin and staff | `User`, `users` | `web` (session) | Sanctum, ability `staff`, expiry | Spatie roles and permissions, policies |
+| Shoppers | `ShopperAccount`, `shopper_accounts` | `customer` (session) | Sanctum, ability `shopper`, expiry | Ownership policies, no roles |
+
+- Staff API: `/api/v1/admin/*`, middleware `auth:sanctum` plus `abilities:staff`.
+- Customer API: `/api/v1/*`, middleware `auth:sanctum` plus `abilities:shopper` where
+  login is needed.
+- Separate password brokers and reset tables. A session on one guard grants nothing on
+  the other.
+- Planned staff roles: super-admin (bypass through a single `Gate::before` rule), admin,
+  product-manager, inventory-manager, order-manager, support, marketing. Permissions are
+  added module by module in `resource.action` form.
+
+### Payments (D3)
+
+```
+CheckoutService -> PaymentGateway contract -> RazorpayGateway | CashOnDeliveryGateway | FakeGateway
+                                              (StripeGateway later)
+Webhook controller -> verify signature -> record event (unique event id) -> job -> PaymentService
+```
+
+- The server creates the gateway order for the exact payable amount. The client never
+  sends an amount.
+- Razorpay amounts are sent in paise; stored amounts stay in rupees as `decimal(12,2)`.
+- Payment status changes only after server-side signature verification or a verified
+  webhook. Duplicate webhooks are ignored by the unique event ledger.
+- Refunds go through the gateway driver and are recorded in `refunds`.
+
+### Tax (D6)
+
+`TaxService` in the Checkout module:
+
+1. Look up each line's GST rate from the product's HSN code.
+2. Work out the taxable value, treating prices as tax-inclusive or exclusive per
+   `tax.prices_include_gst`.
+3. Compare the shipping address `state_code` with `store.state_code`: if equal, split into
+   CGST and SGST at half the rate each; otherwise apply IGST.
+4. Round each amount to two decimals per line, and store all values on the order item.
+
+No rate or charge is written in code; all come from `hsn_codes`, `settings` and
+`shipping_methods`.
+
+### Inventory (A7, D6)
+
+- One default warehouse at launch; all stock tables are keyed by warehouse.
+- Checkout locks the relevant `inventories` rows with `FOR UPDATE` in ascending ID order
+  inside the order transaction, checks `on_hand - reserved`, then writes the change and a
+  `stock_movements` row.
+- Online payments reserve stock while pending; a scheduled job releases expired
+  reservations. Cash on delivery orders deduct stock at confirmation. Carts never reserve.
+
+### CRM retirement (D1)
+
+- Configuration flags `crm.web_enabled` and `crm.api_enabled` (default `true`).
+  `ModuleServiceProvider` skips the Customer and Project routes, and the layout hides
+  their links and dashboard widgets, when the matching flag is `false`.
+- Tables and data are never removed. Rollback is switching the flag back on.
+- Web retirement happens at the end of Phase 5; API retirement in Phase 7 with the staff app.
+
+### Mobile app (D4, D5)
+
+- The customer app replaces the staff app in Phase 7. Before removal, the staff app is
+  tagged `staff-mobile-app-final` in Git.
+- Screens are built from native EDGE elements and call `/api/v1` with a `shopper` token.
+- Offline cart view and cached product data live in the phone's local SQLite database.
+- Connectivity from the `Network` facade. Deep links via `deeplink_scheme`,
+  `deeplink_host` and `deeplink_paths` in `config/nativephp.php`.
+- Interim token storage is the on-device session. Secure storage is a release gate for
+  Phase 8 (D5). Push and biometrics follow after licensing.
+- The mobile bundle must not carry server secrets: payment keys, mail and Redis
+  passwords are added to `cleanup_env_keys` (Phase 1).
 
 ### Principles
 
@@ -129,37 +206,9 @@ Follow the existing `app/Modules/<Module>` layout:
   shape output. Policies authorize. Enums define statuses.
 - **Events and listeners** decouple side effects (notifications, stock alerts).
   **Jobs** run slow or external work (emails, webhook processing, reservation expiry).
-- **Database transactions** wrap every operation that changes stock, orders or payments.
-- **No new repository classes.** Existing repositories in Customer, Project and User stay
-  as they are. New modules use services with Eloquent query scopes.
-- **Server-side pricing only.** Totals are recalculated on the server for every quote and
-  order. Client-submitted prices are ignored.
+- **Database transactions** wrap every change to stock, orders or payments.
+- **No new repository classes.** Existing repositories stay; new modules use services
+  with Eloquent query scopes.
+- **Server-side pricing, tax and totals only.**
 - **Independent status machines** for order, payment and shipment.
-- **Payments** go through a gateway contract with drivers (Stripe, Razorpay, cash on
-  delivery, and a fake driver for tests). Laravel Cashier is not used for order checkout:
-  it targets subscriptions and invoices for a billable user and has no Razorpay, cash on
-  delivery or guest checkout support.
-- **Inventory** is locked with `SELECT ... FOR UPDATE` inside the checkout transaction,
-  in a fixed row order to avoid deadlocks. Stock is reserved only while an online payment
-  is pending, with an expiry job. Carts never reserve stock.
-- **Idempotency:** unique gateway payment IDs, a webhook event ledger with unique event
-  IDs, and a checkout idempotency key on orders.
-- **Migrations are additive** and must run on MySQL and SQLite.
-
-### Authorization (target)
-
-- Staff: Spatie roles and permissions on `users`, permission names `resource.action`,
-  checked in policies and route middleware. Planned roles: super-admin (bypass through a
-  single `Gate::before` rule), admin, product-manager, inventory-manager, order-manager,
-  support, marketing.
-- Shoppers: separate identity (decision D2). Shoppers can only reach their own profile,
-  addresses, carts and orders, enforced by ownership policies.
-- API tokens: abilities per audience (staff or shopper) and an expiry.
-
-### Mobile app (target)
-
-- Customer shopping app built from native EDGE screens, calling `/api/v1`.
-- Offline cart and cached product data in the phone's local SQLite database.
-- Connectivity from the `Network` facade. Deep links via the configured scheme and host.
-- Push, biometric login and secure token storage after the premium plugin decision (D5).
-- The mobile bundle must not carry server secrets or admin-only code (Phase 1 and 7).
+- **Migrations are additive** and run on MySQL and SQLite.
