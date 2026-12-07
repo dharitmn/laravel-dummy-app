@@ -125,6 +125,17 @@
                             Add to cart
                         </button>
                     </form>
+                    <x-input-error :messages="$errors->get('quantity')" class="mt-2" />
+                    <x-input-error :messages="$errors->get('variant_id')" class="mt-2" />
+                @endif
+
+                @if (Route::has('shop.wishlist.store'))
+                    <form method="POST" action="{{ route('shop.wishlist.store') }}" class="mt-3">
+                        @csrf
+                        <input type="hidden" name="product_id" value="{{ $product['id'] }}">
+                        <input type="hidden" name="variant_id" :value="selected" value="{{ $first['id'] }}">
+                        <button type="submit" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">Save to wishlist</button>
+                    </form>
                 @endif
 
                 @if ($product['description'])
