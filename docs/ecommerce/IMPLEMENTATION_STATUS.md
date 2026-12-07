@@ -4,8 +4,8 @@ Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blo
 Only tick an item when the code exists, tests pass and the docs describe it.
 Decision references (D1–D7, A1–A15) point to `DECISIONS.md`.
 
-Last updated: 2026-12-07 (Phase 3 complete on branch `feature/ecommerce-phase-3`, which is
-built on the unmerged Phase 2 branch; both await owner review and merge).
+Last updated: 2026-12-07 (Phases 2 and 3 merged into `master` through pull requests #2 and
+#3; Phase 4 awaits the owner's go-ahead).
 
 ## Test suites
 
@@ -67,7 +67,7 @@ Branch: `feature/ecommerce-phase-1`.
       prefixes, shopper API guards)
 - [x] Owner review and merge into `master` via pull request #1 (merge commit `d187a49`)
 
-## Phase 2 — Catalog  `[x] complete 2026-12-07, awaiting owner review`
+## Phase 2 — Catalog  `[x] complete and merged 2026-12-07`
 
 Branch: `feature/ecommerce-phase-2`.
 
@@ -98,15 +98,15 @@ Branch: `feature/ecommerce-phase-2`.
 - [x] Migrations applied to the local dev database `dummy`; CRM data unchanged (26
       customers, 38 projects). Smoke-tested on `dummy.test` as a product manager (category,
       product, publish, HSN read-only, dashboard), then the test data and account removed
-- [ ] Owner review and merge into `master`
+- [x] Owner review and merge into `master` via pull request #2 (merge commit `bbcd69c`)
 
 Not in Phase 2 (by plan): the public catalog API (`/api/v1/products`, `/categories`, Phase 4)
 and a staff catalog API (not planned yet; add it when the staff app or an integration needs it).
 
-## Phase 3 — Inventory  `[x] complete 2026-12-07, awaiting owner review`
+## Phase 3 — Inventory  `[x] complete and merged 2026-12-07`
 
 Branch: `feature/ecommerce-phase-3`, branched from `feature/ecommerce-phase-2` (Phase 2 was
-not merged yet and inventory needs `product_variants`). Merge Phase 2 first.
+not merged yet and inventory needs `product_variants`). Merged after Phase 2.
 
 - [x] 3.1 Migrations: `warehouses` with one default warehouse created by the migration,
       `inventories` (variant × warehouse, unique), append-only `stock_movements`
@@ -134,7 +134,8 @@ not merged yet and inventory needs `product_variants`). Merge Phase 2 first.
       manager (add stock, stock count crossing the threshold, alert queued and delivered,
       refused over-removal, product workspace column, dashboard card, movement history),
       then the test data, notifications and account removed
-- [ ] Owner review and merge into `master` (after Phase 2)
+- [x] Owner review and merge into `master` via pull request #3 (merge commit `86fb479`);
+      `master` matches the reviewed branch, both suites pass on it (176 and 9)
 
 Not in Phase 3 (by plan): reservations, sales, cancellations and returns (Phase 4, through
 `StockService`); a warehouse management screen (K24); a staff inventory API.

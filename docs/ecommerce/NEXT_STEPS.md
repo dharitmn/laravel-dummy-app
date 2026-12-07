@@ -1,39 +1,27 @@
 # Next steps
 
-Last updated: 2026-12-07, at the end of Phase 3. Rewrite this file at the end of every
+Last updated: 2026-12-07, after the Phase 2 and 3 merges. Rewrite this file at the end of every
 session.
 
 ## Current position
 
-- `feature/ecommerce-phase-2` (catalog) is pushed to `origin` and not merged. The owner opens
-  its pull request on GitHub (the GitHub CLI `gh` is not installed on the development
-  machine): https://github.com/dharitmn/laravel-dummy-app/compare/master...feature/ecommerce-phase-2
-- `feature/ecommerce-phase-3` (inventory) is built **on top of** the Phase 2 branch, because
-  inventory needs `product_variants`. Commits: `28c8bc7` (inventory) plus the docs commit.
-  Pushed to `origin`. Open its pull request only after Phase 2 is merged, so it shows only
-  the Phase 3 changes:
-  https://github.com/dharitmn/laravel-dummy-app/compare/master...feature/ecommerce-phase-3
+- Phases 0–3 are merged into `master`: Phase 2 (catalog) through pull request #2
+  (`bbcd69c`), Phase 3 (inventory) through pull request #3 (`86fb479`). `master` matches the
+  reviewed branches.
 - Main suite: 176 tests passing. MySQL suite (`composer test-mysql`): 9 tests passing.
-- The local dev database `dummy` has all Phase 3 migrations applied. Catalog and stock
-  tables are empty (smoke-test data was removed).
+- The local dev database `dummy` has every migration applied. Catalog and stock tables are
+  empty.
 - Phase 4 has not started. The owner gives the go-ahead for each phase.
 
-## Next task 1 — owner review of Phases 2 and 3
+## Next task 1 — server steps after the Phase 2 and 3 merges (owner)
 
-1. The owner merges the Phase 2 pull request, then opens and merges the Phase 3 pull request
-   (`feature/ecommerce-phase-3` → `master`). If Phase 2 changed during review, first
-   `git checkout feature/ecommerce-phase-3 && git merge master` and run both suites.
-2. `git checkout master && git pull`
-3. Record both merges (pull request numbers and merge commits) in `IMPLEMENTATION_STATUS.md`,
-   `docs/ecommerce/README.md` and `CHANGELOG.md`.
-4. On each server: `php artisan migrate`, `npm run build` (new Tailwind classes) and
-   `php artisan storage:link` if it was never run. Run a queue worker
-   (`php artisan queue:work`) so low-stock alerts are delivered (K26).
-5. An admin adds the store's HSN codes under Catalog → HSN codes before products are
+1. On each server: `git pull`, `php artisan migrate`, `npm run build` (new Tailwind
+   classes) and `php artisan storage:link` if it was never run.
+2. Run a queue worker (`php artisan queue:work`) so low-stock alerts are delivered (K26).
+3. An admin adds the store's HSN codes under Catalog → HSN codes before products are
    created, and checks the low-stock threshold under Settings → Inventory.
-
-Still open from Phase 1: nobody holds super-admin until the owner runs
-`php artisan staff:grant-super-admin <email>` on each server.
+4. Still open from Phase 1: nobody holds super-admin until the owner runs
+   `php artisan staff:grant-super-admin <email>` on each server.
 
 Questions for the owner (not blocking): should deleting a variant that still has stock be
 refused (K25)? Is view-only stock access for product managers right (A15)?
@@ -44,7 +32,7 @@ Phase 4 is large; build and commit it in this order, each step with tests. Read
 `API_DOCUMENTATION.md` (customer endpoints), `DATABASE_SCHEMA.md` Part 2 and decisions A6,
 A7, D3 and D6 first.
 
-1. `git checkout -b feature/ecommerce-phase-4 master` (after Phases 2 and 3 are merged).
+1. `git checkout -b feature/ecommerce-phase-4 master`.
 2. Shopper profile and addresses (state code from `config('india.gst_states')`, optional
    GSTIN); shopper password reset endpoints with their own notification (K18).
 3. Public catalog API on `Product::visible()`: home, categories, products, product detail,

@@ -36,6 +36,9 @@ because `gh` is not installed).
   to the dev mail log (`MAIL_MAILER=log`), one addressed to `admin@example.com`.
 - **New known issues.** K24 (no warehouse screen), K25 (deleted variants keep hidden stock),
   K26 (alerts need a queue worker).
+- **Merged.** The owner merged Phase 2 through GitHub pull request #2 (merge commit
+  `bbcd69c`), then this branch through pull request #3 (merge commit `86fb479`). `master`
+  matches the reviewed branch; both suites pass on it.
 
 ## 2026-12-07 — Phase 2: catalog (branch `feature/ecommerce-phase-2`)
 
@@ -73,6 +76,7 @@ Commits: `7ab20f3` (settings cache fix), `821cc18` (catalog, 2.1–2.6), `080983
   (deactivating does not unpublish; checkout must check), K23 (full-size images, needs
   `storage:link`).
 - **Not done (by plan).** Public catalog API (Phase 4); no staff catalog API.
+- **Merged.** Through GitHub pull request #2 (merge commit `bbcd69c`).
 
 ## 2026-12-07 — Phase 1: foundation (branch `feature/ecommerce-phase-1`)
 
