@@ -34,6 +34,8 @@ class SettingsSeeder extends Seeder
         // Empty means no GST is added to shipping charges until the owner's
         // accountant confirms the treatment.
         ['key' => 'tax.shipping_gst_rate', 'value' => '', 'group' => 'tax', 'type' => 'string'],
+        // SAC code printed on the shipping line of GST invoices, for example 996812 (D8).
+        ['key' => 'tax.shipping_sac_code', 'value' => '', 'group' => 'tax', 'type' => 'string'],
 
         ['key' => 'payments.cod_enabled', 'value' => '1', 'group' => 'payments', 'type' => 'boolean'],
         // Empty means no maximum order value for cash on delivery.

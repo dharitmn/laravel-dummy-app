@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', 'audience:staff'])->group(function () {
     Route::get('orders', [StaffOrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{order:uuid}', [StaffOrderController::class, 'show'])->name('orders.show');
+    Route::get('orders/{order:uuid}/invoice', [StaffOrderController::class, 'invoice'])->name('orders.invoice');
     Route::post('orders/{order:uuid}/status', [StaffOrderController::class, 'updateStatus'])->name('orders.status');
     Route::post('orders/{order:uuid}/cancel', [StaffOrderController::class, 'cancel'])->name('orders.cancel');
     Route::post('orders/{order:uuid}/return', [StaffOrderController::class, 'markReturned'])->name('orders.return');

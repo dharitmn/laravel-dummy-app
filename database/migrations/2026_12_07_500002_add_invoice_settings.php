@@ -5,7 +5,8 @@ use Database\Seeders\SettingsSeeder;
 use Illuminate\Database\Migrations\Migration;
 
 /**
- * Phase 5: adds store.address and invoice.prefix for GST invoices (decision D8).
+ * Phase 5: adds store.address, invoice.prefix and tax.shipping_sac_code for GST invoices
+ * (decision D8).
  * Additive and idempotent: existing setting values are never overwritten.
  */
 return new class extends Migration

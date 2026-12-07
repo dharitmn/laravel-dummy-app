@@ -49,6 +49,8 @@ class OrderResource extends JsonResource
             'shipping_method' => ['code' => $this->shipping_method_code, 'name' => $this->shipping_method_name],
             'coupon_code' => $this->coupon_code,
             'can_cancel' => $this->status->shopperCanCancel(),
+            // Set once the order has shipped; GET orders/{id}/invoice returns the invoice.
+            'invoice_number' => $this->whenLoaded('invoice', fn () => $this->invoice?->number),
             'payment_due_by' => $this->reservation_expires_at?->toIso8601String(),
             'placed_at' => $this->placed_at->toIso8601String(),
             'items' => $this->items->map(fn (OrderItem $item) => [

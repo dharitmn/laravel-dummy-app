@@ -56,6 +56,7 @@ class UpdateSettingsRequest extends FormRequest
             'invoice.prefix' => ['required', 'regex:/^[A-Z0-9]{1,4}$/'],
             'tax.prices_include_gst' => ['nullable', 'boolean'],
             'tax.shipping_gst_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tax.shipping_sac_code' => ['nullable', 'regex:/^[0-9]{4,8}$/'],
             'payments.cod_enabled' => ['nullable', 'boolean'],
             'payments.cod_max_order_value' => ['nullable', 'numeric', 'min:0'],
             'inventory.low_stock_threshold' => ['required', 'integer', 'min:0', 'max:1000000'],

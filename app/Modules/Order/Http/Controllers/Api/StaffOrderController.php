@@ -11,6 +11,7 @@ use App\Modules\Order\Http\Requests\CancelOrderRequest;
 use App\Modules\Order\Http\Requests\RefundOrderRequest;
 use App\Modules\Order\Http\Requests\ReturnOrderRequest;
 use App\Modules\Order\Http\Requests\UpdateOrderStatusRequest;
+use App\Modules\Order\Http\Resources\InvoiceResource;
 use App\Modules\Order\Http\Resources\StaffOrderResource;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Services\OrderLifecycleService;
@@ -21,6 +22,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Staff order operations under /api/v1/admin/orders (permissions orders.* and
@@ -30,7 +32,7 @@ class StaffOrderController extends Controller
 {
     use ApiResponses, AuthorizesRequests;
 
-    private const DETAIL = ['items', 'addresses', 'histories.user', 'shopper', 'shipment', 'payments', 'refunds'];
+    private const DETAIL = ['items', 'addresses', 'histories.user', 'shopper', 'shipment', 'invoice', 'payments', 'refunds'];
 
     public function __construct(protected OrderLifecycleService $lifecycle, protected RefundService $refunds)
     {
@@ -58,6 +60,15 @@ class StaffOrderController extends Controller
         $this->authorize('view', $order);
 
         return $this->success(new StaffOrderResource($order->load(self::DETAIL)));
+    }
+
+    public function invoice(Order $order): JsonResponse
+    {
+        $this->authorize('view', $order);
+
+        $invoice = $order->invoice ?? throw new NotFoundHttpException('This order has no invoice yet. It is issued when the order ships.');
+
+        return $this->success(new InvoiceResource($invoice));
     }
 
     public function updateStatus(UpdateOrderStatusRequest $request, Order $order): JsonResponse

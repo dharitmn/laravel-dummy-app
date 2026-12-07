@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Order\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Order\Http\Resources\InvoiceResource;
 use App\Modules\Order\Http\Resources\OrderResource;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Services\OrderLifecycleService;
@@ -34,7 +35,17 @@ class ShopperOrderController extends Controller
 
     public function show(Request $request, string $order): JsonResponse
     {
-        return $this->success(new OrderResource($this->own($request, $order)->load(['items', 'addresses', 'histories'])));
+        return $this->success(new OrderResource($this->own($request, $order)->load(['items', 'addresses', 'histories', 'invoice'])));
+    }
+
+    /**
+     * The GST invoice, once the order has shipped. download_url opens a printable copy.
+     */
+    public function invoice(Request $request, string $order): JsonResponse
+    {
+        $invoice = $this->own($request, $order)->invoice ?? throw new NotFoundHttpException('This order has no invoice yet. It is issued when the order ships.');
+
+        return $this->success(new InvoiceResource($invoice));
     }
 
     /**
@@ -48,7 +59,7 @@ class ShopperOrderController extends Controller
         $cancelled = $lifecycle->cancel($this->own($request, $order), $data['reason'] ?? 'Cancelled by the customer.');
 
         return $this->success(
-            new OrderResource($cancelled->load(['items', 'addresses', 'histories'])),
+            new OrderResource($cancelled->load(['items', 'addresses', 'histories', 'invoice'])),
             (float) $cancelled->refunded_total > 0 ? 'Order cancelled. Your refund has been started.' : 'Order cancelled.',
         );
     }

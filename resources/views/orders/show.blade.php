@@ -17,6 +17,9 @@
                 {{ $order->isCashOnDelivery() ? 'Cash on delivery' : 'Online payment' }}
             </span>
         </div>
+        @if ($order->invoice)
+            <a href="{{ route('orders.invoice', $order) }}" target="_blank" rel="noopener"><x-button type="button" variant="secondary">Invoice {{ $order->invoice->number }}</x-button></a>
+        @endif
     </div>
 
     @if ($failedRefunds->isNotEmpty())

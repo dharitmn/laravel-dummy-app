@@ -42,7 +42,7 @@ class OrderController extends Controller
     {
         $this->authorize('view', $order);
 
-        $order->load(['items', 'addresses', 'histories.user', 'shopper', 'shipment', 'payments.refunds', 'refunds.requester', 'refunds.payment']);
+        $order->load(['items', 'addresses', 'histories.user', 'shopper', 'shipment', 'invoice', 'payments.refunds', 'refunds.requester', 'refunds.payment']);
 
         // Cancel and Returned have their own forms because they move stock and money.
         $transitions = array_values(array_filter(

@@ -46,3 +46,9 @@ Artisan::command('orders:expire-unpaid', function (\App\Modules\Payment\Services
 })->purpose('Expire online orders whose payment window has passed');
 
 Schedule::command('orders:expire-unpaid')->everyFiveMinutes()->withoutOverlapping();
+
+// One-off after the Phase 5 upgrade: orders shipped before invoices existed get one now
+// (decision D8). Safe to run again; orders with an invoice are skipped.
+Artisan::command('invoices:issue-missing', function (\App\Modules\Order\Services\InvoiceService $invoices) {
+    $this->info($invoices->issueMissing().' invoices issued.');
+})->purpose('Issue GST invoices for shipped orders that have none');

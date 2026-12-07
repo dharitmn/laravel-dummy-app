@@ -44,6 +44,7 @@ class OrderLifecycleService
         protected CouponService $coupons,
         protected OrderHistory $history,
         protected RefundService $refunds,
+        protected InvoiceService $invoices,
     ) {
     }
 
@@ -99,6 +100,12 @@ class OrderLifecycleService
 
             $order->update($changes);
             $this->history->record($order, $from, $to, OrderStatusHistory::ACTOR_STAFF, $staff, $note);
+
+            // The GST invoice is issued when the goods leave (D8). Same transaction as the
+            // status change, so a failure leaves neither and no invoice number is lost.
+            if ($to === OrderStatus::Shipped) {
+                $this->invoices->issue($order);
+            }
 
             return $order;
         }, 3);
