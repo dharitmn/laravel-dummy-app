@@ -35,7 +35,7 @@ class ShopperOrderController extends Controller
 
     public function show(Request $request, string $order): JsonResponse
     {
-        return $this->success(new OrderResource($this->own($request, $order)->load(['items', 'addresses', 'histories', 'invoice'])));
+        return $this->success(new OrderResource($this->own($request, $order)->load(['items', 'addresses', 'histories', 'invoice', 'shipment'])));
     }
 
     /**
@@ -64,7 +64,7 @@ class ShopperOrderController extends Controller
         $cancelled = $lifecycle->cancel($this->own($request, $order), $data['reason'] ?? 'Cancelled by the customer.');
 
         return $this->success(
-            new OrderResource($cancelled->load(['items', 'addresses', 'histories', 'invoice'])),
+            new OrderResource($cancelled->load(['items', 'addresses', 'histories', 'invoice', 'shipment'])),
             OrderLifecycleService::cancelledMessage($cancelled),
         );
     }

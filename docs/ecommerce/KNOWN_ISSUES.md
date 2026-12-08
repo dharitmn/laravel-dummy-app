@@ -27,8 +27,12 @@ Server secrets are now stripped from the bundled `.env` (Phase 1.8: passwords, t
 payment keys, mail username). Admin-only PHP code and views are still inside the app
 bundle, though they cannot reach server data without a staff token. Phase 7 removed the
 staff app and the CRM code, but the admin modules are still bundled.
-Fix: review `cleanup_exclude_files` for admin modules once the customer app's screens are
-chosen (D13), since a WebView app needs the storefront views and services on the phone.
+Since Phase 7.3 the build machine's `storage/app/private` (CRM backups, preview
+credentials) and `storage/app/public` (uploads) are excluded. The admin modules stay: the
+phone boots every module listed in `ModuleServiceProvider` and runs every module's
+migrations on its own SQLite database, so removing their folders would break the boot.
+Fix: a device-only module list (only `MobileApp`, `Shared` and what the boot needs), then
+exclude the admin modules and views; verify with a device build.
 
 **K4. Trusted proxies are set to `*`.**
 `bootstrap/app.php` trusts every proxy for local tunnel testing. In production this lets
@@ -66,9 +70,9 @@ renderer for most EDGE elements without the `nativephp/native-ui` plugin (D13).
 Biometrics, push notifications, geolocation and secure storage facades exist in core but
 do nothing without paid plugins. Their calls return null or false without an error (the
 staff app's device settings screen that used them was removed in Phase 7). The purchase is
-deferred (D5). Until then the
-customer app keeps its token in the on-device session, which is acceptable for testing
-only: secure storage is a release gate in Phase 8.
+deferred (D5; evaluation in D5). The customer app keeps its token in the encrypted
+`TokenStore` file instead, the owner-approved alternative (D13). Connectivity is detected
+from failed requests, not from the `Network` facade.
 
 **K10. `APP_URL` is replaced on the phone.**
 The shell overrides `APP_URL` to `http://127.0.0.1`. The phone reaches the server through
@@ -245,19 +249,42 @@ components can be added later on the same services if smoother updates are wante
 
 ## Customer mobile app (Phase 7)
 
-**K45. The customer app has no screens yet.**
-Phase 7 removed the staff app (D12). Until decision D13 (WebView app or native screens,
-and token storage) is answered, the NativePHP shell opens the storefront home `/` inside
-the phone's own copy of the app, which has no products of its own. Do not ship a build
-until the customer app is built.
+**K45. The customer app has not been checked on a phone yet.**
+The screens (Phase 7.3, D13) pass the feature tests and a browser check in a
+`native:jump`-style server, but no `native:run android` build has been made with them.
+Things only a device shows: the WebView reaching `MOBILE_API_BASE_URL`, the Keystore-held
+`APP_KEY` across app restarts, deep links, Razorpay Checkout inside the WebView, the back
+button. Fix: an Android build and walk-through by the owner (`native:run` is run from the
+owner's terminal).
 
 **K46. Local `.env` files may still point the shell at the staff app.**
 A development `.env` created before Phase 7 has `NATIVEPHP_START_URL=/mobile/dashboard`,
-which now answers 404 on the phone. Set it to `/` (as in `.env.example`) before the next
-`native:run`.
+which now answers 404 on the phone. Set it to `/app` (as in `.env.example`) before the next
+`native:run`. (`RouteIntoApp` would also send it to `/app`, but only from a known shop path.)
 
 **K47. Old CRM rows in the activity log.**
 The dashboard's recent activity can still list old CRM changes, shown as "(customer)" or
 "(project)", with no link. The rows are kept on purpose (D12). They age out of the list as
 new activity is logged.
+
+**K48. The customer app is read-only offline.**
+Saved screens (home, catalog, product, cart, wishlist, orders, addresses, profile) are shown
+from the last successful read for up to 7 days, marked as offline; prices and stock may
+have changed. Adding to the cart, checkout, payments and every form need a connection and
+answer "You are offline...". There is no queue of offline changes. A screen never opened
+before shows the offline page.
+
+**K49. Some app screens open server pages.**
+Razorpay Checkout loads Razorpay's script in the WebView (needs a connection to Razorpay).
+The invoice screen shows the GST invoice from the API; its download link is the server's
+signed invoice URL and opens in the WebView. Images load from the server's URLs. Android
+App Links (`https` deep links) also need the server to publish `/.well-known/assetlinks.json`,
+which is not built yet; the `dummyapp://` scheme works without it.
+
+**K50. Shopper tokens on the phone last 60 days.**
+The lifetime is `auth.api_tokens.shopper_expiration_days`. The app keeps the token until it
+is refused (401), then asks the shopper to sign in again.
+There is no refresh token. Signing out from the app revokes the token on the server; when
+the phone is offline at sign-out, the token is only forgotten on the phone and stays valid
+on the server until it expires.
 

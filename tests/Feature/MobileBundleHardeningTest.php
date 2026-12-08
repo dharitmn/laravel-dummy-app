@@ -33,6 +33,11 @@ class MobileBundleHardeningTest extends TestCase
         foreach (['MOBILE_API_BASE_URL', 'NATIVEPHP_START_URL', 'NATIVEPHP_BOOT_MODE', 'APP_ENV'] as $key) {
             $this->assertFalse(Str::is($patterns, $key), "{$key} must stay in the mobile bundle");
         }
+
+        // Uploads, CRM backups and preview credentials of the build machine (D13).
+        foreach (['storage/app/private', 'storage/app/public'] as $folder) {
+            $this->assertContains($folder, config('nativephp.cleanup_exclude_files'));
+        }
     }
 
     public function test_the_baseline_migration_creates_no_admin_user_inside_the_native_shell(): void

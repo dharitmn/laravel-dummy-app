@@ -101,7 +101,7 @@ Staff endpoints live under **`/api/v1/admin`** and need a token with the `staff`
 
 ## Mobile app (NativePHP)
 
-The staff mobile app (screens under `/mobile/*`) was removed in Phase 7 (decision D12; Git tag `staff-mobile-app-final`). It is being replaced by a customer shopping app that calls the shopper API `/api/v1` from the phone. How its screens are built and where it keeps its token is pending decision D13 (`docs/ecommerce/DECISIONS.md`); until then the shell opens `/` and the app has no screens of its own. The phone reaches the server through `MOBILE_API_BASE_URL` (set it in `.env` before building; it is baked into the app).
+The app is a customer shopping app (Phase 7.3, decision D13). Its screens are Blade pages under `/app` (`routes/mobile.php`, `app/Modules/MobileApp`, `resources/views/app`) shown in the WebView; every screen reads and writes through the shopper API `/api/v1` on the server, and the shopper's token is kept encrypted in the app's private storage. The phone reaches the server through `MOBILE_API_BASE_URL` (set it in `.env` before building; it is baked into the app). `/app` exists only inside the app, in tests and in a `native:jump` session, never on the web server. The staff mobile app (`/mobile/*`) was removed in Phase 7 (decision D12; Git tag `staff-mobile-app-final`).
 
 ### Exposing the API with ngrok
 
@@ -150,7 +150,7 @@ php artisan native:release       # bump version for store builds
 
 App identity is set in `.env` (`NATIVEPHP_APP_ID`, `NATIVEPHP_APP_VERSION`, `NATIVEPHP_DEEPLINK_SCHEME`).
 
-The app boots in WebView mode: `NATIVEPHP_BOOT_MODE=web` makes the v4 shell load `NATIVEPHP_START_URL` (`/` since Phase 7) directly in the WebView. nativephp/mobile 4.6.1 core cannot draw most native EDGE elements without the `nativephp/native-ui` plugin and cannot render a URL-based `<webview>` element (see decision D13 and `docs/ecommerce/KNOWN_ISSUES.md` K8).
+The app boots in WebView mode: `NATIVEPHP_BOOT_MODE=web` makes the v4 shell load `NATIVEPHP_START_URL` (`/app` since Phase 7.3) directly in the WebView. nativephp/mobile 4.6.1 core cannot draw most native EDGE elements without the `nativephp/native-ui` plugin and cannot render a URL-based `<webview>` element (see decision D13 and `docs/ecommerce/KNOWN_ISSUES.md` K8).
 
 Debug builds (`native:run android`, the default) bundle `require-dev` packages too; only release builds use `composer install --no-dev`. Any dev-only package with runtime hooks, such as Telescope, must therefore be guarded so it never registers inside the native shell (see `AppServiceProvider::register()`).
 

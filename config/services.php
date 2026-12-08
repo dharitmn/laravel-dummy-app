@@ -56,7 +56,7 @@ return [
     // set for device builds: the NativePHP shell overrides APP_URL to 127.0.0.1.
     'mobile_api' => [
         'url' => env('MOBILE_API_BASE_URL', env('APP_URL', 'http://localhost')),
-        // Same API reached without leaving the host (browser previews of /mobile).
+        // Same API reached without leaving the host (browser previews of /app).
         'internal_url' => env('MOBILE_API_INTERNAL_URL'),
     ],
 

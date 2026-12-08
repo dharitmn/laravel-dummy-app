@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Shopper sign-in, registration and password reset on the website (`/login`, `/register`, `/forgot-password`), separate from staff sign-in.
 - Website cart (guest carts join the account on sign-in), wishlist, checkout with address book, delivery method, coupon and GST breakdown, cash on delivery and Razorpay online payment.
 - Customer account pages: profile, password, addresses, order history, order tracking, cancellation and invoice download.
+- Customer shopping app (NativePHP, Android and iOS): onboarding, sign-in and registration, home, categories, search and filters, product pages, cart, wishlist, address book, checkout with Razorpay or cash on delivery, order history with delivery tracking, cancellation and invoices, profile; saved screens stay readable offline; shop links open in the app.
+- Delivery tracking (carrier, tracking number and link) in the customer order API.
 - Product reviews from customers who received the product, published after staff approval; star ratings on product pages and cards; review endpoints in the customer API; review moderation under `/admin/reviews` for the marketing role (support can read).
 
 ### Changed
@@ -53,7 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The admin portal moved under `/admin` (sign-in at `/admin/login`); old admin addresses redirect permanently. Catalog screens are now `/admin/products`, `/admin/categories`, ... without `catalog/`.
 - Shopper password-reset emails link to the website's `/reset-password` page by default.
 - The staff dashboard (web and `GET /api/v1/admin/dashboard`) no longer shows CRM figures or upcoming project deadlines.
-- The NativePHP shell starts at `/` (`NATIVEPHP_START_URL`); the customer app screens follow.
+- The NativePHP shell starts at the customer app (`NATIVEPHP_START_URL=/app`).
 
 ### Fixed
 - Mobile app called `127.0.0.1` for the API because the shell overrides `APP_URL`; `MOBILE_API_BASE_URL` is used again.

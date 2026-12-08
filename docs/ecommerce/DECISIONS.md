@@ -171,10 +171,24 @@ in a later milestone once licensing is approved.
   on-device Laravel session, which lives in the app's private storage. This is acceptable
   for development and testing only.
 - **Release gate:** Phase 8 cannot publish the app until tokens are held in secure storage
-  (the `nativephp/mobile-secure-storage` plugin or an owner-approved alternative).
+  (the `nativephp/mobile-secure-storage` plugin or an owner-approved alternative). The
+  owner approved the alternative on 2026-12-08 (D13): the token encrypted with the
+  Keystore/Keychain-held `APP_KEY` in app-private storage.
 - Phase 7 includes a written evaluation of the secure storage, Firebase push and biometrics
   plugins (cost, NativePHP v4 compatibility, effort), for the owner's licensing decision.
 - Code that would use these plugins is written so the app still works when they are absent.
+
+**Plugin evaluation (Phase 7.3, 2026-12-08).** Read from `vendor/nativephp/mobile` 4.6.1
+and its bundled documentation index; prices and licence terms are on the NativePHP plugin
+marketplace (`plugins.nativephp.com`) and were not checked here.
+
+| Plugin | What core has | What the plugin would add | Effort to adopt | Recommendation |
+| --- | --- | --- | --- | --- |
+| Secure storage (`nativephp/mobile-secure-storage`) | PHP class `SecureStorage` (`set`, `get`, `read`, `delete`) calling `SecureStorage.*` bridge functions; no Android or iOS code behind them, so calls return false or null | Small values in the Keystore/Keychain directly | Small: swap the file in `TokenStore` for `SecureStorage::set/get`, keep the file as fallback | Not needed for release: D13 approved the encrypted file (key in Keystore/Keychain) as the alternative |
+| Push notifications (Firebase) | PHP class `PushNotifications` (`getToken`, permission check, badge) and the `TokenGenerated` event; no native code | FCM tokens on the phone; needs `google-services.json` / `GoogleService-Info.plist` (never committed) and a server-side sender | Medium: a shopper device-token endpoint and table, sending order-status notifications from the server, a Firebase project | Worth buying when order notifications on the phone are wanted; until then order updates go by email |
+| Biometrics | PHP class `Biometrics::prompt()` and `Biometric\Completed` event; no native code | Fingerprint or face check | Small: a lock screen before showing the account | Optional; buy later if the owner wants an app lock |
+
+None of the three is installed; the app does not call them.
 
 ### D6. One warehouse, GST, flat-rate shipping — Approved 2026-12-07
 
@@ -645,10 +659,9 @@ Android.
   CRM models (query builder), so the data can still be archived or put back. Old
   activity-log rows keep their class names; the activity feed shows only the class base
   name, so it does not load the removed classes. `CrmArchiveService` moved to
-  `App\Modules\Shared\Services`. `CrmArchiveService` moved to
   `App\Modules\Shared\Services`.
 
-### D13. Customer app screens and token storage — Pending (owner)
+### D13. Customer app screens and token storage — Approved 2026-12-08 (owner)
 
 Found in Phase 7 (read from `vendor/nativephp/mobile` 4.6.1):
 - Core cannot draw native buttons, text inputs, toggles, lists or text on the phone: the
@@ -668,5 +681,26 @@ Options put to the owner:
    or (b) the same for development, keeping the D5 release gate for the premium
    secure-storage plugin.
 
-Do not build the customer app screens until the owner answers.
+**Owner answer (2026-12-08):** 1(a) WebView app; 2(a) the encrypted token in app-private
+storage is the owner-approved alternative under D5 (the secure-storage plugin is no longer
+a release gate).
+
+**Implementation approach:**
+- Screens are Blade pages served by the Laravel copy inside the app and shown in the
+  WebView. They live in the root `routes/mobile.php` under `/app` (route names `app.*`),
+  which nativephp/mobile loads only on the phone, in tests, in a `native:jump` session and
+  under `native:*`, so the web server never serves them. Code: `app/Modules/MobileApp` (no module route files).
+- Every screen reads and writes through `MobileApp\Support\ShopApi`, an HTTP client for
+  the server's shopper API `/api/v1` (`MOBILE_API_BASE_URL`). The app holds no prices,
+  stock, tax, coupon or payment rules: it shows what the API returns and sends the
+  shopper's choices back. Razorpay Checkout runs in the WebView and the result is verified
+  by `POST /payments/verify` on the server.
+- The shopper token and the guest cart token are kept by `MobileApp\Support\TokenStore`:
+  one file in the app's private storage, encrypted with Laravel's encrypter, whose key
+  (`APP_KEY`) the shell keeps in the Android Keystore / iOS Keychain. Tokens are never put
+  in the session, logs, URLs or the page.
+- On the phone, a middleware sends web addresses (deep links, the start URL) to the
+  matching `/app` screen; admin and other addresses go to the app home.
+- Offline: successful API reads are cached on the phone (arrays only, A14) and shown with
+  an offline notice when the server cannot be reached; changes need a connection.
 

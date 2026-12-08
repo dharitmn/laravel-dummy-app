@@ -549,7 +549,7 @@ letters, digits, `.`, `-`, `:` or `_` (otherwise 422 validation error on
 | Method | Path | Body or query | Response |
 | --- | --- | --- | --- |
 | GET | /orders | `per_page` (1–50, default 15) | paginated, newest first; items only (no `addresses` or `timeline`) |
-| GET | /orders/{id} | | order with addresses and timeline |
+| GET | /orders/{id} | | order with addresses, shipment and timeline |
 | POST | /orders/{id}/cancel | `reason` (max 255, default "Cancelled by the customer.") | "Order cancelled." or, when an online payment is refunded, "Order cancelled. Your refund has been started." |
 | GET | /orders/{id}/invoice | | the GST invoice (Phase 5, see Part 1 "GST invoices"); 404 until the order ships |
 
@@ -562,7 +562,7 @@ refunds captured online payments in full.
 `fulfilment_status`, `payment_method` (`online` or `cod`), `currency`, money totals as in
 the quote plus `refunded_total`, `supply_type`, `shipping_method` (`code`, `name`),
 `coupon_code`, `can_cancel`, `payment_due_by` (end of the payment window, or null),
-`invoice_number` (detail only, null until the order ships; Phase 5), `placed_at`, `items`, `addresses` (`shipping` and `billing` snapshots) and `timeline`
+`invoice_number` (detail only, null until the order ships; Phase 5), `placed_at`, `items`, `addresses` (`shipping` and `billing` snapshots), `shipment` (detail only, Phase 7.3: `carrier`, `tracking_number`, `tracking_url`, `shipped_at`, `delivered_at`; null until the order ships) and `timeline`
 (`status`, `note`, `at`). Status values: `OrderStatus` (`pending_payment`, `confirmed`,
 `processing`, `packed`, `shipped`, `out_for_delivery`, `delivered`, `cancelled`,
 `payment_failed`, `returned`), `PaymentStatus` (`pending`, `paid`, `failed`,
@@ -722,7 +722,7 @@ are sent to `/login`. Another shopper's address or order answers 404.
 
 | Path | Auth | Page or action |
 | --- | --- | --- |
-| `/` | public | home: banners, categories, featured, new arrivals (inside the NativePHP shell it still opens the staff app until Phase 7) |
+| `/` | public | home: banners, categories, featured, new arrivals (inside the NativePHP shell every address opens the customer app under `/app`, Part 4) |
 | `/products`, `/categories/{slug}` | public | listing with the API's filters (`q`, `brand`, `min_price`, `max_price`, `in_stock`, `featured`, `sort`); invalid values are ignored; filtered and search views are `noindex` |
 | `/products/{slug}` | public | product page (variants, stock, add to cart, wishlist, reviews); 404 when not visible |
 | `POST /products/{slug}/reviews` | shopper | submit a review (same rules as the API) |
@@ -740,3 +740,33 @@ are sent to `/login`. Another shopper's address or order answers 404.
 Admin pages are under `/admin` (`routes/web.php` of each module, guard `web`, sign-in at
 `/admin/login`). Pre-Phase 6 admin URLs such as `/dashboard` or `/catalog/products` answer
 301 to their `/admin` path.
+
+## Part 4 — Customer app screens (Phase 7.3, decision D13)
+
+HTML screens of the NativePHP customer app, not API. Root `routes/mobile.php`, prefix
+`/app`, names `app.*`, middleware `web`. They exist only inside the app, in tests and in a
+`native:jump` session; on the web server `/app` answers 404. Every screen calls Part 2
+through `MobileApp\Support\ShopApi` with the shopper token from the encrypted
+`TokenStore`; nothing is read from the phone's own database. **signed in**: the
+`RequireShopper` middleware sends signed-out visitors to `/app/login` and back afterwards.
+
+| Path | Access | Screen or action (API calls) |
+| --- | --- | --- |
+| `/app` | public | home (`GET /home`); first launch goes to `/app/welcome` (onboarding) |
+| `/app/categories`, `/app/categories/{slug}`, `/app/products` | public | categories and listing with `q`, `brand`, `min_price`, `max_price`, `in_stock`, `sort`, `page` (`GET /categories`, `GET /products`) |
+| `/app/products/{slug}` | public | product, variants, reviews; review form when eligible (`GET /products/{slug}`, `.../reviews`, `.../reviews/mine`) |
+| `/app/cart`, `POST /app/cart/items`, `PUT`/`DELETE /app/cart/items/{variant}` | public | cart (`/cart`, `/cart/items`); a guest's `cart_token` is kept and sent as `X-Cart-Token` |
+| `/app/login`, `/app/register`, `/app/forgot-password`, `/app/reset-password` | public | sign-in and registration (`POST /login`, `/register`; the token is stored), password reset (`/forgot-password`, `/reset-password`) |
+| `POST /app/logout` | signed in | `POST /logout`; forgets the token and the saved personal screens |
+| `/app/wishlist`, `POST /app/wishlist`, `DELETE /app/wishlist/{item}`, `POST /app/products/{slug}/reviews` | signed in | wishlist and reviews |
+| `/app/checkout`, `POST /app/checkout` | signed in | `GET /cart`, `/addresses`, `/shipping-methods`, `POST /checkout/quote`; places with `POST /checkout` and an `Idempotency-Key`; no address yet opens the address form and returns |
+| `/app/checkout/orders/{id}`, `/app/checkout/orders/{id}/pay`, `POST .../pay` | signed in | confirmation; Razorpay Checkout for `POST /payments/intent`; the widget's ids and signature go to `POST /payments/verify` |
+| `/app/account`, `/app/account/profile` (GET, PUT), `PUT /app/account/password` | signed in | profile (`/profile`, `/profile/password`) |
+| `/app/account/addresses` (create, store, edit, update, destroy) | signed in | address book (`/addresses`) |
+| `/app/account/orders`, `/app/account/orders/{id}`, `POST .../cancel`, `GET .../invoice` | signed in | orders with tracking (`shipment`) and timeline, cancel, GST invoice |
+
+Inside the app the `RouteIntoApp` middleware sends GET requests for website addresses to
+these screens: `/products/x`, `/categories/x`, `/cart`, `/wishlist`, `/checkout...`,
+`/login`, `/register`, `/forgot-password`, `/reset-password` and `/account...` keep their
+path under `/app`; any other address (including `/` and `/admin`) opens `/app`. Deep links
+(`dummyapp://products/x`) arrive as such paths.

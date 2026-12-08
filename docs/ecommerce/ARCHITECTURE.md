@@ -104,9 +104,10 @@ screens under `/mobile/*`, `app/NativeComponents/Home.php` and the `crm` switch.
 - **Dates:** stored in UTC. Pages, invoices, reports and coupon or banner date inputs use
   `config('shop.timezone')` (`SHOP_TIMEZONE`, default `Asia/Kolkata`); report days are whole
   days in that time zone.
-- **Mobile app:** the staff app was removed in Phase 7 (D12). The customer app that
-  replaces it calls the shopper API `/api/v1`; how its screens are built and where it
-  keeps its token is pending decision D13.
+- **Mobile app (D13, Phase 7.3):** the customer app is a WebView app. Its screens are Blade
+  pages under `/app`, rendered by the Laravel copy inside the app; every screen reads and
+  writes through the shopper API `/api/v1` on the server (see "Mobile app" below). The
+  staff app was removed in Phase 7 (D12).
 
 ### Authentication and authorization (since Phase 1)
 
@@ -171,12 +172,13 @@ screens under `/mobile/*`, `app/NativeComponents/Home.php` and the `crm` switch.
 ### Mobile (NativePHP 4.6.1)
 
 - Boot mode `NATIVEPHP_BOOT_MODE=web`: the shell opens `NATIVEPHP_START_URL` in a
-  WebView (`/` in `.env.example` since Phase 7; the staff `/mobile/dashboard` is gone).
+  WebView (`/app` in `.env.example` since Phase 7.3; the staff `/mobile/dashboard` is gone).
 - Core 4.6.1 has no on-device renderer for most EDGE elements (button, text input,
   toggle, image, text, webview, ...): they come from the `nativephp/native-ui` plugin,
   which is not installed. Bridge functions in core: Device, Dialog (alert, toast), File
   (copy, move), System, UI, AsyncTask, Perf. SecureStorage, Network, Browser, Biometrics
-  and PushNotifications return nothing without their plugins (see D13).
+  and PushNotifications return nothing without their plugins: core has their PHP classes
+  but no Android or iOS code behind the bridge calls (see D5 evaluation, D13).
 - Native EDGE elements available in core: ActivityIndicator, BottomBar, BottomNav,
   BottomSheet, Button, Canvas, Column, Divider, Fab, GestureArea, Icon, Image, LazyGrid,
   Pressable, Refreshable, Row, ScrollView, SearchItem, SideNav, Spacer, Stack, Text,
@@ -188,7 +190,8 @@ screens under `/mobile/*`, `app/NativeComponents/Home.php` and the `crm` switch.
   plugins that are not installed (purchase deferred, D5).
 - Registered plugins: `nativephp/mobile-camera` only (`app/Providers/NativeServiceProvider.php`).
 - Native routes go in the root `routes/mobile.php`, which the package loads only on device,
-  in tests and under `native:*` commands.
+  in tests, in a `native:jump` session (`JUMP_BRIDGE_PORT` set) and under `native:*`
+  commands. On the web server `/app` answers 404.
 
 ## 2. Target architecture (approved)
 
@@ -303,14 +306,37 @@ No rate or charge is written in code; all come from `hsn_codes`, `settings` and
 ### Mobile app (D4, D5)
 
 - The staff app was removed in Phase 7 (D12) after tagging it `staff-mobile-app-final`.
-- The customer app calls `/api/v1` with a `shopper` token. Whether its screens are a
-  WebView app or native screens from the `nativephp/native-ui` plugin, and where the token
-  is kept, is pending decision D13.
-- Offline cart view and cached product data live in the phone's local SQLite database.
-- Connectivity from the `Network` facade. Deep links via `deeplink_scheme`,
-  `deeplink_host` and `deeplink_paths` in `config/nativephp.php`.
-- Interim token storage is the on-device session. Secure storage is a release gate for
-  Phase 8 (D5). Push and biometrics follow after licensing.
+- **Screens (D13):** Blade pages in `resources/views/app/` with the `x-app-shell`
+  component (top bar, offline notice, messages, bottom tabs Home, Shop, Cart, Wishlist,
+  Account). Routes `app.*` under `/app` in the root `routes/mobile.php`; controllers in
+  `app/Modules/MobileApp/Http/Controllers` (Auth, Catalog, Cart, Checkout, Account). The
+  module has no routes of its own in `ModuleServiceProvider`. Alpine is used for the
+  variant picker and onboarding steps only.
+- **One backend:** controllers call `MobileApp\Support\ShopApi`, an HTTP client for
+  `{MOBILE_API_BASE_URL}/api/v1` (`MOBILE_API_INTERNAL_URL` for previews on the build
+  machine). The app holds no pricing, stock, tax, coupon, checkout or payment rule; it
+  sends the shopper's choices and shows the answer. Checkout sends an `Idempotency-Key`
+  made when the page was shown; Razorpay results go to `POST /payments/verify`.
+- **Errors:** a 422 with `errors` shows under the form fields; other refusals show as a
+  message. A refused token (401) signs the shopper out (`SignInRequired`); no connection,
+  a timeout or a 5xx throws `ShopUnreachable` (offline page for GET, message for forms).
+- **Tokens (D13, D5 alternative):** `MobileApp\Support\TokenStore` keeps the shopper token,
+  display fields of the account and the guest cart token in one file in app-private
+  storage (`storage/app/private/customer-app.credentials`), encrypted with `Crypt`; on the
+  phone the key (`APP_KEY`) is held by the Android Keystore or iOS Keychain. Never in the
+  session, a page, a URL or a log. An unreadable file means signed out.
+- **Offline:** `MobileApp\Support\OfflineCache` keeps the last successful answer of each
+  screen read (arrays only, A14) in the phone's `file` cache store for 7 days and shows it
+  with an offline notice when the server cannot be reached. Shopper data is keyed by
+  account, encrypted, and dropped on sign-out. Changes (cart, checkout, forms) always need
+  a connection.
+- **Deep links:** `RouteIntoApp` (global middleware, acts only inside the native shell and
+  only on GET) sends every web address to `/app`: shop paths keep their path
+  (`dummyapp://products/x` and `https://{host}/products/x` open `/app/products/x`),
+  anything else (admin, unknown) opens `/app`. Configure `NATIVEPHP_DEEPLINK_SCHEME`,
+  `NATIVEPHP_DEEPLINK_HOST` and `NATIVEPHP_DEEPLINK_PATHS`.
+- Secure storage, push and biometrics plugins are not used (D5 evaluation). Push and
+  biometrics follow after licensing.
 - The mobile bundle must not carry server secrets: payment keys, mail and Redis
   passwords are added to `cleanup_env_keys` (Phase 1).
 

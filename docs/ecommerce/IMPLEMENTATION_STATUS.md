@@ -4,14 +4,14 @@ Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blo
 Only tick an item when the code exists, tests pass and the docs describe it.
 Decision references (D1–D13, A1–A21) point to `DECISIONS.md`.
 
-Last updated: 2026-12-08 (Phase 7 started on `feature/ecommerce-phase-7`: staff app and
-CRM code retired, D12; the customer app waits for decision D13).
+Last updated: 2026-12-08 (Phase 7 on `feature/ecommerce-phase-7`: staff app and CRM code
+retired, D12; customer WebView app built, D13; device check outstanding, K45).
 
 ## Test suites
 
 | Suite | Command | Status 2026-12-08 |
 | --- | --- | --- |
-| Main (SQLite in memory) | `php artisan test` | 398 passed (`feature/ecommerce-phase-7`, after 7.2) |
+| Main (SQLite in memory) | `php artisan test` | 414 passed (`feature/ecommerce-phase-7`, after 7.3) |
 | MySQL (database `dummy_testing`) | `composer test-mysql` | 13 passed (runs migration `700001` on MySQL) |
 
 ## Existing functionality (pre-transformation, working)
@@ -317,12 +317,31 @@ forms); the app's native screens (Phase 7).
       sidebar group, dashboard CRM figures (web and staff API), `crm` switch,
       project notification, factories, demo seeding; permissions deleted by migration
       `700001`; tables and rows kept; `CrmArchiveService` moved to Shared (2026-12-08)
-- [!] Customer app screens, token storage: blocked on decision D13 (owner)
-- [ ] Customer app screens (WebView or native, D13): splash, onboarding, auth, home, catalog, product, cart,
-      wishlist, addresses, checkout (Razorpay, COD), orders and tracking, profile
-- [ ] Offline cart and product cache on device; connectivity handling; deep links
-- [ ] Review bundle exclusions for admin code (K2)
-- [ ] Written evaluation of the secure storage, push and biometrics plugins (D5)
+- [x] D13 answered by the owner: WebView app; shopper token encrypted in app-private
+      storage as the D5 alternative (2026-12-08)
+- [x] 7.3 Customer app (WebView, D13), module `app/Modules/MobileApp`, screens under `/app`:
+      onboarding, sign-in, registration, password reset, home, categories, listing with
+      search and filters, product with variants and reviews, cart (guest and shopper),
+      wishlist, addresses, checkout (Razorpay and cash on delivery, idempotency key),
+      payment, confirmation, orders with tracking, cancel and invoice, profile and password;
+      bottom tab navigation (2026-12-08)
+- [x] Every screen uses the shopper API through `ShopApi`; no pricing, stock, tax, coupon
+      or payment rule in the app (2026-12-08)
+- [x] Encrypted `TokenStore` (shopper token, guest cart token); 401 signs out (2026-12-08)
+- [x] Offline: last copy of each screen shown with a notice, personal copies encrypted and
+      dropped on sign-out; clear message when the shop cannot be reached (K48) (2026-12-08)
+- [x] Deep links and web addresses inside the app open `/app` screens (`RouteIntoApp`);
+      `.env.example` starts at `/app` and documents `NATIVEPHP_DEEPLINK_HOST` / `PATHS`
+      (2026-12-08)
+- [x] Shopper order API: `shipment` (carrier, tracking) added to the order detail (2026-12-08)
+- [x] Bundle exclusions: build machine's `storage/app/private` and `storage/app/public`
+      (2026-12-08). Admin modules still bundled (K2: needs a device-only module list)
+- [x] Written evaluation of the secure storage, push and biometrics plugins (D5) (2026-12-08)
+- [x] Tests: `tests/Feature/MobileApp` (16 tests against real API answers), bundle
+      exclusion test; browser check of onboarding, home, listing, product and guest cart in
+      a `native:jump`-style server (2026-12-08)
+- [ ] 7.4 Android device check with `php artisan native:run android` (owner's terminal, K45)
+- [ ] Owner review and merge into `master`
 
 ## Phase 8 — Production readiness
 
