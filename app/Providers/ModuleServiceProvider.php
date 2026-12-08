@@ -32,6 +32,8 @@ use App\Modules\Order\Models\Order;
 use App\Modules\Order\Policies\OrderPolicy;
 use App\Modules\Project\Models\Project;
 use App\Modules\Project\Policies\ProjectPolicy;
+use App\Modules\Review\Models\ProductReview;
+use App\Modules\Review\Policies\ProductReviewPolicy;
 use App\Modules\RolePermission\Policies\RolePolicy;
 use App\Modules\Shipping\Models\ShippingMethod;
 use App\Modules\Shipping\Policies\ShippingMethodPolicy;
@@ -67,6 +69,7 @@ class ModuleServiceProvider extends ServiceProvider
         ShippingMethod::class => ShippingMethodPolicy::class,
         Coupon::class => CouponPolicy::class,
         Banner::class => BannerPolicy::class,
+        ProductReview::class => ProductReviewPolicy::class,
     ];
 
     public function register(): void
@@ -107,6 +110,7 @@ class ModuleServiceProvider extends ServiceProvider
         'Payment',
         'Project',
         'Report',
+        'Review',
         'RolePermission',
         'Settings',
         'Shipping',

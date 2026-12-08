@@ -78,6 +78,12 @@ class Product extends Model
         return $this->hasMany(ProductImage::class)->orderBy('position')->orderBy('id');
     }
 
+    /** Reviews in every state; use ProductReview::approved() for published ones (D11). */
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(\App\Modules\Review\Models\ProductReview::class);
+    }
+
     public function isPublished(): bool
     {
         return $this->status === ProductStatus::Published;

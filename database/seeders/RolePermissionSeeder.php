@@ -122,6 +122,17 @@ class RolePermissionSeeder extends Seeder
         'marketing' => ['coupons.view', 'coupons.create', 'coupons.update', 'coupons.delete', 'banners.view', 'banners.create', 'banners.update', 'banners.delete'],
     ];
 
+    /** Phase 6: product reviews, published after staff approval (decision D11). */
+    public const REVIEW_PERMISSIONS = [
+        'reviews' => ['view', 'moderate'],
+    ];
+
+    /** Marketing moderates reviews; support can read them to help shoppers (A21). */
+    public const REVIEW_ROLE_PERMISSIONS = [
+        'marketing' => ['reviews.view', 'reviews.moderate'],
+        'support' => ['reviews.view'],
+    ];
+
     public function run(): void
     {
         $this->grant(self::CORE_PERMISSIONS, self::CORE_ROLE_PERMISSIONS);
@@ -129,6 +140,7 @@ class RolePermissionSeeder extends Seeder
         $this->grant(self::INVENTORY_PERMISSIONS, self::INVENTORY_ROLE_PERMISSIONS);
         $this->grant(self::COMMERCE_PERMISSIONS, self::COMMERCE_ROLE_PERMISSIONS);
         $this->grant(self::SALES_ADMIN_PERMISSIONS, self::SALES_ADMIN_ROLE_PERMISSIONS);
+        $this->grant(self::REVIEW_PERMISSIONS, self::REVIEW_ROLE_PERMISSIONS);
     }
 
     /**

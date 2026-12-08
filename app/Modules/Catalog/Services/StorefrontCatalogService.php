@@ -35,8 +35,9 @@ class StorefrontCatalogService
     }
 
     /**
-     * Sellable products with the relations a product card needs and the lowest active
-     * variant price as "price_from".
+     * Sellable products with the relations a product card needs, the lowest active
+     * variant price as "price_from" and the approved reviews' "review_count" and
+     * "rating_average".
      */
     public function products(): Builder
     {
@@ -46,6 +47,9 @@ class StorefrontCatalogService
             ->whereHas('hsnCode', fn (Builder $query) => $query->where('is_active', true))
             ->whereHas('variants', fn (Builder $query) => $query->where('is_active', true))
             ->withMin(['variants as price_from' => fn (Builder $query) => $query->where('is_active', true)], 'price')
+            // Approved reviews only (decision D11).
+            ->withCount(['reviews as review_count' => fn (Builder $query) => $query->where('status', 'approved')])
+            ->withAvg(['reviews as rating_average' => fn (Builder $query) => $query->where('status', 'approved')], 'rating')
             ->with([
                 'brand',
                 'category',

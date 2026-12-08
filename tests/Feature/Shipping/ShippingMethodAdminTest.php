@@ -75,11 +75,12 @@ class ShippingMethodAdminTest extends TestCase
     {
         $this->seedRoles();
 
-        // Phase 5 adds shoppers.view to both roles (decision A20).
+        // Phase 5 adds shoppers.view to both roles (decision A20); Phase 6 adds reviews.view
+        // to support (decision A21).
         $this->assertEqualsCanonicalizing(
             ['dashboard.view', 'shipping_methods.view', 'orders.view', 'orders.update', 'orders.cancel', 'refunds.create', 'shoppers.view'],
             Role::findByName('order-manager')->permissions->pluck('name')->all(),
         );
-        $this->assertEqualsCanonicalizing(['dashboard.view', 'orders.view', 'shoppers.view'], Role::findByName('support')->permissions->pluck('name')->all());
+        $this->assertEqualsCanonicalizing(['dashboard.view', 'orders.view', 'shoppers.view', 'reviews.view'], Role::findByName('support')->permissions->pluck('name')->all());
     }
 }

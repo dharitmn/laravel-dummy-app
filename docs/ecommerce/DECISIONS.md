@@ -503,6 +503,23 @@ the order ships.
 - **Logging.** `BusinessRuleViolation` is not reported (K34 fixed); gateway and refund
   failures are still logged where they happen.
 
+### A21. Product reviews — Approved 2026-12-08 (Phase 6.7, implements D11)
+
+- **Permissions** (D7: one constant pair `REVIEW_PERMISSIONS` / `REVIEW_ROLE_PERMISSIONS`
+  and one grant migration, `600002`): `reviews.view` and `reviews.moderate` for marketing,
+  `reviews.view` for support so they can answer shoppers. Admin and super-admin get both
+  through the all-permissions rule (A10).
+- **Eligibility.** A shopper can review a product once (unique `product_id` +
+  `shopper_account_id`) and only with an order containing it in status `delivered`. A
+  returned or cancelled order does not count. The review keeps the delivered order item.
+- **Moderation.** New reviews are `pending`. Staff can approve a rejected review or reject a
+  published one; each action records who did it, when, and an optional internal note that
+  shoppers never see. Shoppers cannot edit or delete a review; support handles requests.
+- **Display.** Only approved reviews are listed, counted and averaged (one decimal). The
+  reviewer is shown as first name and last initial. A product with approved reviews gets
+  schema.org `aggregateRating`; product summaries in the API carry
+  `rating: {average, count}`.
+
 ### D9. Credit notes are out of scope — Approved 2026-12-07 (owner)
 
 **Owner direction:** credit notes are removed from scope. Do not implement them, and do not

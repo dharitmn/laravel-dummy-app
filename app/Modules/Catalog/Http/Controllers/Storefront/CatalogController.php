@@ -10,6 +10,8 @@ use App\Modules\Catalog\Http\Resources\Storefront\ProductDetailResource;
 use App\Modules\Catalog\Http\Resources\Storefront\ProductSummaryResource;
 use App\Modules\Catalog\Services\StorefrontCatalogService;
 use App\Modules\Marketing\Services\BannerService;
+use App\Modules\Review\Http\Resources\ReviewResource;
+use App\Modules\Review\Services\ReviewService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -79,12 +81,20 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function show(Request $request, string $slug): View
+    public function show(Request $request, string $slug, ReviewService $reviews): View
     {
         $product = $this->catalog->findBySlug($slug) ?? throw new NotFoundHttpException;
+        $shopper = $request->user('customer');
+        $published = $reviews->published($product, ReviewService::PER_PAGE, 'reviews_page')->fragment('reviews');
+        $own = $shopper ? $reviews->mine($shopper, $product) : null;
 
         return view('shop.catalog.show', [
             'product' => (new ProductDetailResource($product))->resolve($request),
+            'rating' => $reviews->summary($product),
+            'reviews' => $published,
+            'reviewItems' => ReviewResource::collection($published->getCollection())->resolve($request),
+            'ownReview' => $own ? ReviewResource::own($own)->resolve($request) : null,
+            'reviewEligibility' => $shopper ? $reviews->eligibility($shopper, $product) : null,
         ]);
     }
 

@@ -21,6 +21,13 @@
         'brand' => $product['brand'] ? ['@type' => 'Brand', 'name' => $product['brand']['name']] : null,
         'category' => $product['category']['name'],
         'url' => $url,
+        'aggregateRating' => $rating['count'] > 0 ? [
+            '@type' => 'AggregateRating',
+            'ratingValue' => $rating['average'],
+            'reviewCount' => $rating['count'],
+            'bestRating' => 5,
+            'worstRating' => 1,
+        ] : null,
         'offers' => count($variants) === 1 ? $offer($variants[0]) : [
             '@type' => 'AggregateOffer',
             'priceCurrency' => 'INR',
@@ -83,6 +90,12 @@
                     <p class="text-sm uppercase tracking-wide text-gray-500">{{ $product['brand']['name'] }}</p>
                 @endif
                 <h1 class="mt-1 text-3xl font-semibold tracking-tight">{{ $product['name'] }}</h1>
+                @if ($rating['count'] > 0)
+                    <a href="#reviews" class="mt-2 inline-flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900">
+                        <span class="text-amber-500" aria-hidden="true">★</span>
+                        {{ number_format($rating['average'], 1) }} · {{ $rating['count'] }} {{ \Illuminate\Support\Str::plural('review', $rating['count']) }}
+                    </a>
+                @endif
 
                 {{-- Server-rendered price of the default variant; Alpine updates it when another is chosen. --}}
                 @php($hasMrp = $first['mrp'] !== null && (float) $first['mrp'] > (float) $first['price'])
@@ -157,5 +170,7 @@
                 @endif
             </div>
         </div>
+
+        @include('shop.catalog.partials.reviews')
     </div>
 </x-shop-layout>

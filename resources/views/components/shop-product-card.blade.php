@@ -24,6 +24,9 @@
             @if ($product['has_variants'])<span class="text-sm text-gray-500">From </span>@endif
             <x-shop-price :amount="$product['price_from']" :mrp="$product['mrp']" />
         </p>
+        @if (($product['rating']['count'] ?? 0) > 0)
+            <p class="mt-1 text-xs text-gray-600"><span class="text-amber-500" aria-hidden="true">★</span> {{ number_format($product['rating']['average'], 1) }} ({{ $product['rating']['count'] }})<span class="sr-only"> out of 5 stars</span></p>
+        @endif
         @unless ($product['in_stock'])
             <p class="mt-1 text-sm font-medium text-red-600">Out of stock</p>
         @endunless
