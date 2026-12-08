@@ -661,6 +661,32 @@ Android.
   name, so it does not load the removed classes. `CrmArchiveService` moved to
   `App\Modules\Shared\Services`.
 
+### D15. Demo products are generated, not scraped — Approved 2026-12-08 (owner)
+
+**Owner request:** fill the portal with product data scraped from Amazon and Flipkart.
+Not done: both sites' terms forbid automated scraping, they block bots, and their photos
+and descriptions belong to their sellers. The owner chose a generated demo catalogue.
+
+**Implementation approach:** `database/seeders/DemoCatalogSeeder.php` builds the
+catalogue through the catalog, image and stock services, so demo data follows the same
+rules as admin input. Names, brands and descriptions are invented; images are generated
+placeholders. SKUs start with `DEMO-`; a second run adds nothing; it refuses to run in
+production. The HSN codes it adds carry example GST rates stored as data (D6), and an
+existing HSN code is reused unchanged. Real catalogue data comes from the store's own
+products (admin, or a future CSV import if the owner asks for one).
+
+**Photos (owner choice, same day):** `php artisan catalog:demo-photos` replaces the
+placeholders with free Pixabay photos (free to use, including commercially; Pixabay
+content licence). The owner first chose Pexels, which had paused new API keys. Pixabay's
+API terms ask for images to be downloaded rather than hotlinked, which fits storing them
+on the catalogue disk. It needs the owner's free `PIXABAY_API_KEY` (sent as a query
+parameter, so connection errors are reported without the request address), searches with
+fixed terms per product, downloads only from `pixabay.com` and `cdn.pixabay.com` (each
+redirect checked), checks each file is a JPEG or PNG within
+`catalog.image_max_kb`, stores it through `ProductImageService`, and records photographer
+credits in `storage/app/private/demo-catalog-photos.json`. Stock photos show the kind of
+product, not the exact demo item.
+
 ### D14. Staff screens call shoppers "customers" — Approved 2026-12-08 (owner)
 
 **Owner direction:** rename the admin's Shoppers screen to Customers.

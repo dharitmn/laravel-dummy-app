@@ -60,4 +60,9 @@ return [
         'internal_url' => env('MOBILE_API_INTERNAL_URL'),
     ],
 
+    // Free stock photos for the development demo catalogue (catalog:demo-photos, D15).
+    'pixabay' => [
+        'key' => env('PIXABAY_API_KEY'),
+    ],
+
 ];

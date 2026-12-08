@@ -53,6 +53,23 @@ Artisan::command('invoices:issue-missing', function (\App\Modules\Order\Services
     $this->info($invoices->issueMissing().' invoices issued.');
 })->purpose('Issue GST invoices for shipped orders that have none');
 
+// Development only (D15): swap the demo catalogue's placeholder images for free Pixabay
+// photos. Needs PIXABAY_API_KEY; products that already have a photo are skipped.
+Artisan::command('catalog:demo-photos {--force : Replace photos added by an earlier run too}', function (\Database\Seeders\Support\DemoCatalogPhotos $photos) {
+    try {
+        $result = $photos->run((bool) $this->option('force'), fn (string $line) => $this->line($line));
+    } catch (\RuntimeException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+
+    $this->info("{$result['replaced']} photos added, {$result['skipped']} skipped, {$result['failed']} failed.");
+    $this->line('Credits: storage/app/private/'.\Database\Seeders\Support\DemoCatalogPhotos::CREDITS_FILE);
+
+    return $result['failed'] > 0 ? 1 : 0;
+})->purpose('Replace demo catalogue placeholders with free Pixabay photos (development only)');
+
 // Retired CRM (decisions D1, D12): the CRM tables are kept. These commands use the query
 // builder only, so they work without the removed CRM code.
 Artisan::command('crm:backup {directory : A folder outside the application}', function (string $directory, \App\Modules\Shared\Services\CrmArchiveService $archive) {

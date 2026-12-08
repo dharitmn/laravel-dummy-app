@@ -4,6 +4,30 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-08 — Demo catalogue seeder (branch `feature/ecommerce-phase-7`)
+
+- Owner asked to fill the portal with products scraped from Amazon and Flipkart. Declined:
+  their terms forbid scraping and the photos and descriptions belong to their sellers.
+  The owner chose a generated demo catalogue instead (D15).
+- `database/seeders/DemoCatalogSeeder.php`: 18 categories (6 top level), 9 invented
+  brands, 16 HSN codes with example GST rates, attributes Size, Colour, Weight, Volume and
+  Capacity, 51 products with 170 variants, one generated placeholder PNG per product,
+  opening stock through `StockService::adjust` (some variants low or sold out), all
+  published through `ProductService`. SKUs start with `DEMO-`; a second run skips
+  existing products; existing HSN codes are reused unchanged; refuses in production.
+- Run on the local database: 51 products added.
+- Owner then asked for real photos; chose free Pexels photos, but Pexels has paused new
+  API keys, so the owner switched to Pixabay. `php artisan catalog:demo-photos`
+  (`database/seeders/Support/DemoCatalogPhotos.php`, config `services.pixabay.key` from
+  `PIXABAY_API_KEY`) replaces each placeholder with one photo (stored before the old image
+  is deleted), downloads only from `pixabay.com` and `cdn.pixabay.com` (redirects checked
+  too), stops on a refused key or rate limit, never prints the key, checks the file,
+  records credits in
+  `storage/app/private/demo-catalog-photos.json`, skips products done earlier unless
+  `--force`, refuses in production. Not run locally yet: needs the owner's key.
+- Tests: `DemoCatalogSeederTest` (4) and `DemoCatalogPhotosTest` (10, faked HTTP).
+  Main suite 429 passed.
+
 ## 2026-12-08 — Admin "Shoppers" renamed to "Customers" (branch `feature/ecommerce-phase-7`)
 
 - Owner request, recorded as D14. Admin wording now says customer: sidebar, list and

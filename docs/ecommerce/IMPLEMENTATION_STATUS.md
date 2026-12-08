@@ -2,7 +2,7 @@
 
 Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blocked.
 Only tick an item when the code exists, tests pass and the docs describe it.
-Decision references (D1–D14, A1–A21) point to `DECISIONS.md`.
+Decision references (D1–D15, A1–A21) point to `DECISIONS.md`.
 
 Last updated: 2026-12-08 (Phase 7 on `feature/ecommerce-phase-7`: staff app and CRM code
 retired, D12; customer WebView app built, D13; device check outstanding, K45).
@@ -11,7 +11,7 @@ retired, D12; customer WebView app built, D13; device check outstanding, K45).
 
 | Suite | Command | Status 2026-12-08 |
 | --- | --- | --- |
-| Main (SQLite in memory) | `php artisan test` | 415 passed (`feature/ecommerce-phase-7`, after 7.3 and the Customers rename) |
+| Main (SQLite in memory) | `php artisan test` | 429 passed (`feature/ecommerce-phase-7`, after 7.3, the Customers rename and the demo catalogue) |
 | MySQL (database `dummy_testing`) | `composer test-mysql` | 13 passed (runs migration `700001` on MySQL) |
 
 ## Existing functionality (pre-transformation, working)
@@ -342,6 +342,11 @@ forms); the app's native screens (Phase 7).
       a `native:jump`-style server (2026-12-08)
 - [x] Admin "Shoppers" renamed to "Customers", pages at `/admin/customers`, old addresses
       redirect (owner request, D14) (2026-12-08)
+- [x] Demo catalogue for development: `DemoCatalogSeeder` (51 invented products, 170
+      variants, placeholder images, opening stock; refuses production) (owner request, D15)
+      (2026-12-08)
+- [x] `php artisan catalog:demo-photos`: Pixabay photos for the demo products (needs
+      `PIXABAY_API_KEY`) (D15) (2026-12-08). Not yet run locally: waiting for the owner's key
 - [ ] 7.4 Android device check with `php artisan native:run android` (owner's terminal, K45)
 - [ ] Owner review and merge into `master`
 

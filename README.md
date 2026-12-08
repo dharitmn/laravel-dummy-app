@@ -61,7 +61,24 @@ php artisan storage:link
 php artisan serve        # or use Laragon vhost http://dummy.test
 ```
 
-Seeded logins (password `password`): `admin@example.com` (admin), `manager@example.com` (manager). Local seeding also creates 25 demo customers with projects.
+Seeded logins (password `password`): `admin@example.com` (admin), `manager@example.com` (manager).
+
+To fill an empty development store with a demo catalogue (18 categories, 9 invented brands, 51 published products with sizes, colours or pack sizes, placeholder images and stock):
+
+```bash
+php artisan db:seed --class=DemoCatalogSeeder
+```
+
+All names and descriptions are invented for this project, every SKU starts with `DEMO-`, and running it again adds nothing new. It refuses to run in production. The HSN codes it adds carry example GST rates; an HSN code that already exists is reused and never changed.
+
+The seeder gives each product a generated placeholder image. To swap them for free stock photos from [Pixabay](https://pixabay.com/service/license-summary/), sign in to Pixabay, copy your free API key from https://pixabay.com/api/docs/, put it in `.env` as `PIXABAY_API_KEY`, then run:
+
+```bash
+php artisan config:clear
+php artisan catalog:demo-photos          # --force replaces photos from an earlier run too
+```
+
+It downloads one photo per product (about 51 files, up to 1280 px) from `pixabay.com` and `cdn.pixabay.com` only, and keeps the author credits in `storage/app/private/demo-catalog-photos.json`. Products that already have a photo are skipped. Development only.
 
 ### Web addresses (since Phase 6, decision D10)
 

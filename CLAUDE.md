@@ -113,6 +113,8 @@ php artisan test            # main suite, SQLite in memory
 composer test-mysql         # locking/concurrency suite, needs an empty MySQL database "dummy_testing"
 npm run build
 php artisan staff:grant-super-admin you@example.com   # first super-admin on a new server
+php artisan db:seed --class=DemoCatalogSeeder         # demo products for development (never production)
+php artisan catalog:demo-photos                       # their Pixabay photos (needs PIXABAY_API_KEY)
 ```
 
 Mobile builds and device steps are in `README.md` and `docs/ecommerce/KNOWN_ISSUES.md`.

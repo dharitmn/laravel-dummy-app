@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Demo catalogue for development: `php artisan db:seed --class=DemoCatalogSeeder`, with optional Pixabay photos through `php artisan catalog:demo-photos` (never in production).
 - Project continuity documentation: `CLAUDE.md` and `docs/ecommerce/` (overview, architecture, database schema, API, status, decisions, known issues, next steps).
 - Laravel Telescope for local development (never registered inside the mobile app).
 - Shopper accounts with their own login: `POST /api/v1/register`, `/login`, `/logout`, `GET /api/v1/me`.
