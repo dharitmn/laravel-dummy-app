@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Account\Http\Controllers\Storefront\AccountController;
+use App\Modules\Account\Http\Controllers\Storefront\AddressController;
 use App\Modules\Account\Http\Controllers\Storefront\PasswordResetController;
 use App\Modules\Account\Http\Controllers\Storefront\SessionController;
 use Illuminate\Support\Facades\Route;
@@ -23,4 +24,11 @@ Route::middleware('guest:customer')->group(function () {
 Route::middleware('auth:customer')->group(function () {
     Route::post('logout', [SessionController::class, 'destroy'])->name('logout');
     Route::get('account', [AccountController::class, 'index'])->name('account');
+    Route::get('account/profile', [AccountController::class, 'profile'])->name('account.profile');
+    Route::put('account/profile', [AccountController::class, 'updateProfile'])->name('account.profile.update');
+    Route::put('account/password', [AccountController::class, 'updatePassword'])->middleware('throttle:login')->name('account.password.update');
+
+    Route::resource('account/addresses', AddressController::class)
+        ->except('show')
+        ->names('account.addresses');
 });

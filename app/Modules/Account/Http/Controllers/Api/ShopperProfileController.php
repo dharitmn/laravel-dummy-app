@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Account\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Account\Http\Requests\Api\ChangePasswordRequest;
+use App\Modules\Account\Http\Requests\Api\UpdateProfileRequest;
 use App\Modules\Account\Http\Resources\ShopperAccountResource;
+use App\Modules\Account\Services\ShopperAuthService;
 use App\Modules\Shared\Concerns\ApiResponses;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rules\Password;
 
 class ShopperProfileController extends Controller
 {
@@ -20,33 +22,20 @@ class ShopperProfileController extends Controller
         return $this->success(['account' => new ShopperAccountResource($request->user())]);
     }
 
-    public function update(Request $request): JsonResponse
+    public function update(UpdateProfileRequest $request, ShopperAuthService $auth): JsonResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'phone' => ['nullable', 'string', 'max:20'],
-        ]);
+        $shopper = $auth->updateProfile($request->user(), $request->validated());
 
-        $request->user()->update($data);
-
-        return $this->success(['account' => new ShopperAccountResource($request->user())], 'Profile updated.');
+        return $this->success(['account' => new ShopperAccountResource($shopper)], 'Profile updated.');
     }
 
     /**
      * Change the password and sign out every other device.
      */
-    public function password(Request $request): JsonResponse
+    public function password(ChangePasswordRequest $request, ShopperAuthService $auth): JsonResponse
     {
-        $data = $request->validate([
-            'current_password' => ['required', 'string', 'current_password:sanctum'],
-            'password' => ['required', 'string', 'confirmed', Password::defaults()],
-        ]);
-
         $shopper = $request->user();
-        $shopper->update(['password' => $data['password']]);
-        $shopper->tokens()->whereKeyNot($shopper->currentAccessToken()?->getKey())->delete();
-
-        activity('shopper-auth')->causedBy($shopper)->log('password_changed');
+        $auth->changePassword($shopper, $request->validated('password'), $shopper->currentAccessToken()?->getKey());
 
         return $this->success(null, 'Password changed. Other devices were signed out.');
     }

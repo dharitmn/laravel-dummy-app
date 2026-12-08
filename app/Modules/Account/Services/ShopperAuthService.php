@@ -87,6 +87,28 @@ class ShopperAuthService
         return [$account, $this->issueToken($account, $deviceName)];
     }
 
+    /**
+     * @param  array{name: string, phone?: ?string}  $data
+     */
+    public function updateProfile(ShopperAccount $shopper, array $data): ShopperAccount
+    {
+        $shopper->update($data);
+
+        return $shopper;
+    }
+
+    /**
+     * Sets a new password and signs out every app token except $keepTokenId (the API call's
+     * own token; null from the website, which keeps its session instead).
+     */
+    public function changePassword(ShopperAccount $shopper, string $password, int|string|null $keepTokenId = null): void
+    {
+        $shopper->update(['password' => $password]);
+        $shopper->tokens()->when($keepTokenId !== null, fn ($query) => $query->whereKeyNot($keepTokenId))->delete();
+
+        activity('shopper-auth')->causedBy($shopper)->log('password_changed');
+    }
+
     public function revokeCurrentToken(ShopperAccount $account): void
     {
         $account->currentAccessToken()?->delete();

@@ -56,7 +56,7 @@
 
         <div class="mt-8 flex gap-4 text-sm font-medium">
             <a href="{{ route('shop.products.index') }}" class="text-indigo-600 hover:text-indigo-500">Continue shopping</a>
-            <a href="{{ route('shop.account') }}" class="text-indigo-600 hover:text-indigo-500">My account</a>
+            <a href="{{ route('shop.account.orders.show', $order['id']) }}" class="text-indigo-600 hover:text-indigo-500">Track this order</a>
         </div>
     </div>
 </x-shop-layout>

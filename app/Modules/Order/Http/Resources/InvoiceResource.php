@@ -33,7 +33,16 @@ class InvoiceResource extends JsonResource
             ...$document,
             'issued_at' => $document['issued_at']?->toIso8601String(),
             'order_date' => $document['order_date']?->toIso8601String(),
-            'download_url' => URL::temporarySignedRoute('shop.invoices.signed', now()->addMinutes(self::LINK_MINUTES), ['invoice' => $this->uuid]),
+            'download_url' => self::downloadUrl($this->resource),
         ];
+    }
+
+    /**
+     * A signed link to the printable invoice, valid for LINK_MINUTES. Used by the API and by
+     * the storefront website's order page.
+     */
+    public static function downloadUrl(Invoice $invoice): string
+    {
+        return URL::temporarySignedRoute('shop.invoices.signed', now()->addMinutes(self::LINK_MINUTES), ['invoice' => $invoice->uuid]);
     }
 }
