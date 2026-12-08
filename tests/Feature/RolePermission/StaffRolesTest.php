@@ -46,16 +46,17 @@ class StaffRolesTest extends TestCase
         $this->assertSame($all, Role::findByName('admin')->permissions()->count());
     }
 
-    public function test_marketing_runs_coupons_and_banners_only(): void
+    public function test_marketing_runs_coupons_banners_and_reviews_only(): void
     {
         $this->seedRoles();
 
         // product-manager gained the catalog permissions in Phase 2 (CatalogPermissionsTest),
         // inventory-manager the inventory permissions in Phase 3 (InventoryPermissionsTest),
         // order-manager and support the commerce permissions in Phase 4 (ShippingMethodAdminTest)
-        // and marketing the coupon and banner permissions in Phase 5 (decision A20).
+        // marketing the coupon and banner permissions in Phase 5 (decision A20) and review
+        // moderation in Phase 6 (decision A21).
         $this->assertEqualsCanonicalizing(
-            ['dashboard.view', 'coupons.view', 'coupons.create', 'coupons.update', 'coupons.delete', 'banners.view', 'banners.create', 'banners.update', 'banners.delete'],
+            ['dashboard.view', 'coupons.view', 'coupons.create', 'coupons.update', 'coupons.delete', 'banners.view', 'banners.create', 'banners.update', 'banners.delete', 'reviews.view', 'reviews.moderate'],
             Role::findByName('marketing')->permissions->pluck('name')->all(),
         );
     }
@@ -110,11 +111,11 @@ class StaffRolesTest extends TestCase
 
     public function test_the_user_form_offers_super_admin_only_to_super_admins(): void
     {
-        $this->actingAs($this->admin())->get('/users/create')
+        $this->actingAs($this->admin())->get('/admin/users/create')
             ->assertOk()
             ->assertViewHas('roles', fn ($roles) => ! $roles->contains('super-admin'));
 
-        $this->actingAs($this->superAdmin())->get('/users/create')
+        $this->actingAs($this->superAdmin())->get('/admin/users/create')
             ->assertOk()
             ->assertViewHas('roles', fn ($roles) => $roles->contains('super-admin'));
     }

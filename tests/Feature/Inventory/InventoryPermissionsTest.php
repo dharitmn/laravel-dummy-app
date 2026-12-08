@@ -42,22 +42,22 @@ class InventoryPermissionsTest extends TestCase
         $adjust = ['mode' => 'add', 'quantity' => 3, 'reason' => 'received'];
 
         $this->actingAs($this->staff());
-        $this->get('/inventory')->assertForbidden();
-        $this->get('/inventory/movements')->assertForbidden();
-        $this->get("/inventory/variants/{$variant->id}")->assertForbidden();
-        $this->post("/inventory/variants/{$variant->id}/adjustments", $adjust)->assertForbidden();
+        $this->get('/admin/inventory')->assertForbidden();
+        $this->get('/admin/inventory/movements')->assertForbidden();
+        $this->get("/admin/inventory/variants/{$variant->id}")->assertForbidden();
+        $this->post("/admin/inventory/variants/{$variant->id}/adjustments", $adjust)->assertForbidden();
 
         $this->actingAs($this->productManager());
-        $this->get('/inventory')->assertOk();
-        $this->get('/inventory/movements')->assertOk();
-        $this->get("/inventory/variants/{$variant->id}")->assertOk()->assertDontSee('Adjust stock');
-        $this->post("/inventory/variants/{$variant->id}/adjustments", $adjust)->assertForbidden();
-        $this->put("/inventory/variants/{$variant->id}/threshold", ['low_stock_threshold' => 3])->assertForbidden();
+        $this->get('/admin/inventory')->assertOk();
+        $this->get('/admin/inventory/movements')->assertOk();
+        $this->get("/admin/inventory/variants/{$variant->id}")->assertOk()->assertDontSee('Adjust stock');
+        $this->post("/admin/inventory/variants/{$variant->id}/adjustments", $adjust)->assertForbidden();
+        $this->put("/admin/inventory/variants/{$variant->id}/threshold", ['low_stock_threshold' => 3])->assertForbidden();
         $this->assertSame(0, StockMovement::query()->count());
 
         $this->actingAs($this->inventoryManager());
-        $this->get("/inventory/variants/{$variant->id}")->assertOk()->assertSee('Adjust stock');
-        $this->post("/inventory/variants/{$variant->id}/adjustments", $adjust)->assertRedirect();
+        $this->get("/admin/inventory/variants/{$variant->id}")->assertOk()->assertSee('Adjust stock');
+        $this->post("/admin/inventory/variants/{$variant->id}/adjustments", $adjust)->assertRedirect();
         $this->assertSame(1, StockMovement::query()->count());
     }
 
@@ -65,16 +65,16 @@ class InventoryPermissionsTest extends TestCase
     {
         $this->actingAs($this->inventoryManager());
 
-        $this->get('/catalog/products')->assertForbidden();
-        $this->get('/customers')->assertForbidden();
+        $this->get('/admin/products')->assertForbidden();
+        $this->get('/admin/customers')->assertForbidden();
     }
 
     public function test_the_sidebar_shows_the_inventory_group_only_to_inventory_users(): void
     {
-        $this->actingAs($this->inventoryManager())->get('/inventory')
+        $this->actingAs($this->inventoryManager())->get('/admin/inventory')
             ->assertSee('Stock levels')->assertSee('Stock movements')->assertDontSee('HSN codes');
 
-        $this->actingAs($this->staff())->get('/dashboard')->assertDontSee('Stock levels');
+        $this->actingAs($this->staff())->get('/admin/dashboard')->assertDontSee('Stock levels');
     }
 
     public function test_the_phase_3_migration_only_adds_permissions(): void
@@ -102,12 +102,12 @@ class InventoryPermissionsTest extends TestCase
         $user = User::factory()->create()->assignRole($role);
         $product = Product::factory()->withVariant()->create();
 
-        $this->actingAs($user)->get("/catalog/products/{$product->id}/edit")
+        $this->actingAs($user)->get("/admin/products/{$product->id}/edit")
             ->assertOk()
-            ->assertDontSee('/inventory/variants/', false);
+            ->assertDontSee('/admin/inventory/variants/', false);
 
-        $this->actingAs($this->productManager())->get("/catalog/products/{$product->id}/edit")
+        $this->actingAs($this->productManager())->get("/admin/products/{$product->id}/edit")
             ->assertOk()
-            ->assertSee('/inventory/variants/'.$product->variants()->sole()->id, false);
+            ->assertSee('/admin/inventory/variants/'.$product->variants()->sole()->id, false);
     }
 }

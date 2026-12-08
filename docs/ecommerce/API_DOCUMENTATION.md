@@ -5,7 +5,8 @@ Base path: `/api/v1`. Authentication: Sanctum bearer token
 `Accept: application/json` on every request. Every path under `/api/` answers errors as
 JSON even without it.
 
-Verified against the routes (`php artisan route:list --path=api/v1`) on 2026-12-07.
+Verified against the routes (`php artisan route:list --path=api/v1`) on 2026-12-08.
+Part 3 lists the storefront website routes (Phase 6), which are HTML pages, not API.
 
 ## Response envelope (`App\Modules\Shared\Concerns\ApiResponses`)
 
@@ -153,10 +154,10 @@ return the same `InvoiceResource`:
   with the `tax.shipping_sac_code` setting as `hsn_sac`;
 - `totals`: `taxable_value`, `cgst`, `sgst`, `igst`, `tax`, `grand_total`;
 - `download_url`: a temporary signed link (30 minutes) to the printable HTML invoice at
-  `/invoices/{uuid}` that needs no sign-in (route `invoices.signed`, limiter `30,1`).
+  `/invoices/{uuid}` that needs no sign-in (route `shop.invoices.signed`, limiter `30,1`).
 
 Invoice numbers are never reused and never change. Cancelling or returning after shipping
-leaves the invoice as it is (credit notes are not built, `KNOWN_ISSUES.md` K35).
+leaves the invoice as it is (decision D9; refunds are recorded separately).
 
 ### Sales and GST report (Phase 5, `GET /reports/sales`)
 
@@ -180,7 +181,8 @@ The admin screen `/reports/sales` shows the same data and downloads two CSV file
 ### Not in the staff API
 
 - **Catalog** (Phase 2) and **inventory** (Phase 3) are managed in the admin web screens
-  (`/catalog/*`, `/inventory/*`). Their services already return the 422 envelope for rule
+  (`/admin/products`, `/admin/categories`, ..., `/admin/inventory/*`; all admin web screens
+  are under `/admin` since Phase 6, D10). Their services already return the 422 envelope for rule
   violations, so API endpoints can be added on the same services when needed. The staff
   `GET /dashboard` response is unchanged; the low-stock counts appear on the web dashboard
   only.
@@ -189,8 +191,11 @@ The admin screen `/reports/sales` shows the same data and downloads two CSV file
   permissions through `ShippingMethodPolicy`). Shoppers read active methods from
   `GET /api/v1/shipping-methods`.
 - **Coupons, banners and shoppers** (Phase 5) are admin web screens only:
-  `/coupons`, `/banners` (`coupons.*`, `banners.*`) and the read-only
-  `/shoppers` (`shoppers.view`).
+  `/admin/coupons`, `/admin/banners` (`coupons.*`, `banners.*`) and the read-only
+  `/admin/shoppers` (`shoppers.view`).
+- **Review moderation** (Phase 6, A21) is an admin web screen only: `/admin/reviews`
+  (`reviews.view`), with `POST /admin/reviews/{uuid}/approve` and `/reject`
+  (`reviews.moderate`, optional `note` up to 255 characters).
 
 The CRM endpoints (`customers`, `projects`) answer 404 once `CRM_API_ENABLED=false`
 (middleware `crm:api`, decision D1). Back the data up first with `php artisan crm:backup`;
@@ -210,8 +215,8 @@ token required).
 | `login` | 5 per minute | email + IP | POST /login |
 | `register` | 5 per minute | IP | POST /register |
 | `password-reset` | 5 per minute | email + IP | POST /forgot-password, /reset-password |
-| `catalog` | 120 per minute | user id or IP | catalog routes, GET /shipping-methods |
-| `api` | 60 per minute | user id or IP | cart routes, checkout, payments intent and verify |
+| `catalog` | 120 per minute | user id or IP | catalog routes, GET /shipping-methods, GET /products/{slug}/reviews |
+| `api` | 60 per minute | user id or IP | cart routes, checkout, payments intent and verify, review eligibility and submit |
 | `coupon` | 10 per minute | user id or IP | POST /coupons/apply |
 | `webhooks` | 300 per minute | IP | POST /payments/webhook/{gateway} |
 
@@ -328,7 +333,8 @@ default, `price_asc`, `price_desc`, `name`), `per_page` (1–48, default 24), `p
 Product card (`ProductSummaryResource`): `id`, `slug`, `name`, `brand` (`slug`, `name`,
 or null when the brand is inactive), `category` (`slug`, `name`), `price_from` (lowest
 active variant price), `mrp` (of the cheapest variant, may be null), `has_variants`,
-`in_stock`, `is_featured`, `image` (`url`, `alt`, or null).
+`in_stock`, `is_featured`, `image` (`url`, `alt`, or null), `rating` (Phase 6: `average`
+of approved reviews to one decimal or null, `count` of approved reviews).
 
 Product detail (`ProductDetailResource`) adds `description`, `tax` (`hsn_code`,
 `gst_rate`, `prices_include_gst`), `images` (`url`, `alt`, `variant_id`), `options`
@@ -336,13 +342,32 @@ Product detail (`ProductDetailResource`) adds `description`, `tax` (`hsn_code`,
 `attributes` [`attribute`, `value`], `in_stock`, `max_quantity` = lower of stock and
 `shop.max_quantity_per_line`).
 
+#### Reviews (Phase 6, `Review\Http\Controllers\Api\ReviewController`, decision D11)
+
+| Method | Path | Auth | Response |
+| --- | --- | --- | --- |
+| GET | /products/{slug}/reviews | public, `catalog` | paginated approved reviews, newest first (10 per page); 404 when the product is not visible |
+| GET | /products/{slug}/reviews/mine | shopper, `api` | `eligibility` (`can_review`, `already_reviewed`, `not_delivered`) and `review` (the shopper's own review with `status`, or null) |
+| POST | /products/{slug}/reviews | shopper, `api` | body `rating` (required, integer 1–5), `title` (up to 120), `body` (up to 2000). 201 "Thank you. Your review will appear once it is approved." with the review (`status` `pending`) |
+
+Review resource: `id` (UUID), `rating`, `title`, `body`, `author` (first name and last
+initial, for example "Asha P."), `verified_purchase` (always true: only buyers can review),
+`created_at`. The shopper's own review adds `status` (`pending`, `approved`, `rejected`) and
+`status_label`.
+
+Rules (A21): one review per shopper and product; the shopper needs an order containing the
+product in status `delivered`, otherwise 422 "You can review a product once you have
+received it."; a second review is 422 "You have already reviewed this product.". New
+reviews are not shown or counted until staff approve them. There is no edit or delete
+endpoint.
+
 #### Banners (Phase 5)
 
 **GET /banners** — public, limiter `catalog`. Up to 10 live banners (active, and inside
 their optional `starts_at`/`ends_at` window) by `position`: `id` (UUID), `title`,
 `subtitle`, `image_url`, `link_url` (an `https://` URL or a path in the app such as
 `/products?category=bottles`, or null), `position`. Banners are managed in the admin at
-`/banners`.
+`/admin/banners`.
 
 #### Shipping methods
 
@@ -679,5 +704,33 @@ as paid when staff mark it delivered.
 
 | Area | Endpoints | Auth | Phase |
 | --- | --- | --- | --- |
-| Product reviews | list and create | public / shopper | 6 (moved from Phase 5) |
 | Shopper notifications | list and mark read | shopper | not scheduled; order notifications are stored in `notifications`, but only the staff API reads that table |
+
+## Part 3 — Storefront website routes (Phase 6, decision D10)
+
+HTML pages, not API. Route files: `app/Modules/*/routes/storefront.php`, mounted at the
+site root with middleware `web` and route names `shop.*`. They call the same services and
+resources as Part 2. **guest or shopper**: anyone (a guest's cart token is kept in the
+session and the cart joins the account on sign-in); **shopper**: `auth:customer`, guests
+are sent to `/login`. Another shopper's address or order answers 404.
+
+| Path | Auth | Page or action |
+| --- | --- | --- |
+| `/` | public | home: banners, categories, featured, new arrivals (inside the NativePHP shell it still opens the staff app until Phase 7) |
+| `/products`, `/categories/{slug}` | public | listing with the API's filters (`q`, `brand`, `min_price`, `max_price`, `in_stock`, `featured`, `sort`); invalid values are ignored; filtered and search views are `noindex` |
+| `/products/{slug}` | public | product page (variants, stock, add to cart, wishlist, reviews); 404 when not visible |
+| `POST /products/{slug}/reviews` | shopper | submit a review (same rules as the API) |
+| `/login`, `/register`, `/forgot-password`, `/reset-password`, `POST /logout` | guest (logout: shopper) | shopper sign-in on guard `customer`; limiters `login`, `register`, `password-reset`; the reset mail links to `/reset-password` by default (`SHOP_PASSWORD_RESET_URL`) |
+| `/cart`, `POST /cart/items`, `PATCH`/`DELETE /cart/items/{variant uuid}` | guest or shopper, `api` | cart page and changes |
+| `/wishlist`, `POST /wishlist`, `DELETE /wishlist/{item}` | shopper | wishlist |
+| `/checkout` (GET query `address`, `billing`, `shipping`, `coupon`, `payment`), `POST /checkout/addresses`, `POST /checkout` | shopper, `api` | checkout with a server-side quote; the place-order form carries a server-issued idempotency key; totals posted by the browser are ignored |
+| `/checkout/orders/{uuid}` | shopper | order confirmation |
+| `/checkout/orders/{uuid}/pay`, `POST .../verify` | shopper, `api` | online payment: opens Razorpay Checkout for the server-created gateway order; the widget's ids and signature are verified by `PaymentService::verify()` |
+| `/account`, `/account/profile` (GET, PUT), `PUT /account/password` (`login` limiter) | shopper | overview, profile, password change (signs out the app's tokens and renews the session) |
+| `/account/addresses` (resource without `show`) | shopper | address book |
+| `/account/orders`, `/account/orders/{uuid}`, `POST .../cancel`, `GET .../invoice` | shopper | order history, order page with timeline, cancel, invoice download (redirects to the signed invoice link once the order has shipped) |
+| `/invoices/{uuid}` | signed URL | printable invoice (`shop.invoices.signed`, see "GST invoices") |
+
+Admin pages are under `/admin` (`routes/web.php` of each module, guard `web`, sign-in at
+`/admin/login`). Pre-Phase 6 admin URLs such as `/dashboard` or `/catalog/products` answer
+301 to their `/admin` path.

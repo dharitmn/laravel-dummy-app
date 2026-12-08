@@ -37,6 +37,11 @@ class ProductSummaryResource extends JsonResource
             'in_stock' => $this->variants->contains(fn (ProductVariant $v) => ($v->available ?? 0) > 0),
             'is_featured' => $this->is_featured,
             'image' => $image ? ['url' => $image->url(), 'alt' => $image->alt ?: $this->name] : null,
+            // Approved reviews only (decision D11).
+            'rating' => [
+                'average' => (int) $this->review_count > 0 ? round((float) $this->rating_average, 1) : null,
+                'count' => (int) $this->review_count,
+            ],
         ];
     }
 

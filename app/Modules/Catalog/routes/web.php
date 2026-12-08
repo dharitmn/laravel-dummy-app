@@ -11,7 +11,7 @@ use App\Modules\Catalog\Http\Controllers\Web\ProductVariantController;
 use Illuminate\Support\Facades\Route;
 
 // Admin catalog screens (staff session). Authorization is done by the catalog policies.
-Route::middleware(['web', 'auth:web', 'verified'])->prefix('catalog')->name('catalog.')->group(function () {
+Route::middleware(['web', 'auth:web', 'verified'])->name('catalog.')->group(function () {
     Route::resource('hsn-codes', HsnCodeController::class)->except('show')->parameters(['hsn-codes' => 'hsnCode']);
     Route::resource('categories', CategoryController::class)->except('show');
     Route::resource('brands', BrandController::class)->except('show');

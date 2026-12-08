@@ -182,11 +182,13 @@ refunds of orphan payments (A17) retry on their own when the webhook is redelive
 
 ## Admin sales operations (Phase 5)
 
-**K35. No credit notes.**
-An invoice is issued when an order ships (D8). If the order is later returned, the invoice
-stays and no credit note is issued; the GST section of the sales report counts invoices
-only and does not net off returns. Until credit notes are built, the accountant raises them
-outside the system for returned orders (the order list filtered by "Returned").
+**K35. GST figures do not net off returns (by decision D9).**
+An invoice is issued when an order ships (D8) and is final. If the order is later returned
+or refunded, the invoice stays, and the GST section of the sales report still counts it.
+Refunds appear in the report's refund column on the day they were processed. Any GST
+adjustment for returns is handled outside the system; the order list filtered by
+"Returned" and the refunds on each order give the accountant what they need. This is the
+approved behaviour, not a planned fix.
 
 **K36. Reports add up orders in PHP.**
 The sales report reads the period's orders and refunds and groups them by day in PHP, so
@@ -213,3 +215,31 @@ ngrok or Cloudflare). The invoice `download_url` is therefore signed for
 `https://dummy.test/...`; opening the same path over `http` fails the signature check with
 403. Open the link exactly as the API returns it. Production is not affected when
 `APP_URL` and the served scheme match.
+
+## Storefront website (Phase 6)
+
+**K41. No sitemap and no robots rules for the shop.**
+Product and category pages have canonical links, meta descriptions and schema.org data,
+and filtered listings are `noindex`, but there is no `sitemap.xml`, and `public/robots.txt`
+allows everything (including `/admin`, `/cart`, `/checkout` and `/account`, which need a
+sign-in or are not useful to index). Add a generated sitemap and robots rules before launch
+(Phase 8 SEO work).
+
+**K42. Reviews cannot be edited or withdrawn by the shopper.**
+A shopper writes one review per product and cannot change or delete it; support handles
+requests in the admin (reject hides it). Shoppers are not told when their review is
+approved or rejected (they see the status on the product page and through
+`GET /products/{slug}/reviews/mine`). No photos on reviews.
+
+**K43. Storefront pages are full-page forms.**
+The storefront is server-rendered Blade: changing the address, delivery method or coupon at
+checkout reloads the page with a new server quote, and cart changes post a form. Alpine
+(shipped with Livewire) is used only for the variant picker. This keeps one code path with
+the API services and works without JavaScript except for Razorpay Checkout. Livewire
+components can be added later on the same services if smoother updates are wanted.
+
+**K44. `/` inside the NativePHP shell still opens the staff app.**
+`CatalogController::home` redirects to `/mobile/dashboard` when `NATIVEPHP_PLATFORM` is
+set, so the staff mobile app keeps working until it is replaced in Phase 7 (D4). Remove the
+redirect with the staff screens.
+

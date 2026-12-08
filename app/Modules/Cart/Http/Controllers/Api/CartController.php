@@ -101,7 +101,6 @@ class CartController extends Controller
 
     private function variant(string $uuid): ProductVariant
     {
-        return ProductVariant::query()->where('uuid', $uuid)->first()
-            ?? throw new CartRuleViolation('This item is not available.');
+        return $this->carts->variant($uuid);
     }
 }

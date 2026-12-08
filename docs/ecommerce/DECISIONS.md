@@ -471,7 +471,7 @@ the order ships.
 - If the store GSTIN is not set, the invoice is still issued and shows a warning.
 - Staff open a printable page from the order; shoppers get it from the API with a link
   that works for 30 minutes without signing in. Saving as PDF is done by the browser.
-- Credit notes for returns are not built yet (K35).
+- Credit notes are out of scope (D9).
 
 ### A20. Admin sales operations — Approved 2026-12-07 (Phase 5)
 
@@ -502,3 +502,102 @@ the order ships.
   `php artisan crm:restore <file>`, which inserts missing rows only.
 - **Logging.** `BusinessRuleViolation` is not reported (K34 fixed); gateway and refund
   failures are still logged where they happen.
+
+### A21. Product reviews — Approved 2026-12-08 (Phase 6.7, implements D11)
+
+- **Permissions** (D7: one constant pair `REVIEW_PERMISSIONS` / `REVIEW_ROLE_PERMISSIONS`
+  and one grant migration, `600002`): `reviews.view` and `reviews.moderate` for marketing,
+  `reviews.view` for support so they can answer shoppers. Admin and super-admin get both
+  through the all-permissions rule (A10).
+- **Eligibility.** A shopper can review a product once (unique `product_id` +
+  `shopper_account_id`) and only with an order containing it in status `delivered`. A
+  returned or cancelled order does not count. The review keeps the delivered order item.
+- **Moderation.** New reviews are `pending`. Staff can approve a rejected review or reject a
+  published one; each action records who did it, when, and an optional internal note that
+  shoppers never see. Shoppers cannot edit or delete a review; support handles requests.
+- **Display.** Only approved reviews are listed, counted and averaged (one decimal). The
+  reviewer is shown as first name and last initial. A product with approved reviews gets
+  schema.org `aggregateRating`; product summaries in the API carry
+  `rating: {average, count}`.
+
+### D9. Credit notes are out of scope — Approved 2026-12-07 (owner)
+
+**Owner direction:** credit notes are removed from scope. Do not implement them, and do not
+add credit-note tables, models, migrations, APIs or admin screens, in this or any later
+phase, unless the owner explicitly asks for them. Keep normal payment refunds and order
+cancellation, and keep proper payment and refund records.
+
+**What this means for the code (no change needed; this is how it works today):**
+- An invoice (D8) is final once issued. Cancelling an order before it ships issues no
+  invoice; returning or refunding an order after it ships leaves the invoice unchanged.
+- Refunds and cancellations keep working as built in Phase 4 (A16, A17): full refunds on
+  cancellation, partial refunds by staff, returns with optional restock and refund.
+- The payment and refund record is:
+  - `payments`: every gateway payment attempt with amount, status, method, error, the raw
+    gateway response and capture time;
+  - `refunds`: every refund with amount, reason, status, its own idempotency key, the
+    gateway refund id, the staff member who asked for it, error, raw response and the time
+    it was processed;
+  - `orders.refunded_total` and `orders.payment_status` (`partially_refunded`,
+    `refunded`), kept in step by `RefundService` under a row lock;
+  - `order_status_histories` for cancellations and returns, with the actor and note;
+  - `payment_webhook_events`, the ledger of every gateway webhook received.
+  No code deletes `payments` or `refunds` rows, and an order that has them cannot be
+  deleted (the foreign keys restrict it).
+- The sales report counts refunds on the day they were processed; the GST figures come
+  from invoices issued in the period and are not reduced by later returns (K35).
+- Any GST adjustment for a return after shipping is the accountant's work outside the
+  system.
+
+### D10. Storefront at the site root, admin under `/admin` — Approved 2026-12-07 (owner)
+
+**Owner direction:** the customer storefront takes the root of the domain and the existing
+admin portal moves under `/admin`, in the same Laravel application and deployment.
+
+| Area | URL |
+| --- | --- |
+| Storefront home | `/` |
+| Product listing and search | `/products` |
+| Product page | `/products/{slug}` (SEO-friendly slug) |
+| Customer account | `/account` |
+| Cart | `/cart` |
+| Checkout | `/checkout` |
+| Admin portal | `/admin` (modules `/admin/products`, `/admin/orders`, ...) |
+| Customer API | `/api/v1` (staff API stays at `/api/v1/admin`) |
+
+Requirements from the owner: separate customer and admin authentication guards; every
+admin route protected by authentication and permissions; no admin functionality reachable
+by customer accounts; existing admin functionality preserved through the move; storefront
+routes must not conflict with admin or API routes; SEO-friendly product URLs.
+
+**Implementation approach:**
+- Each module's `routes/web.php` is the **admin** web route file. `ModuleServiceProvider`
+  mounts it under `/admin` (URL prefix only: route names stay the same, so every
+  `route('orders.index')` keeps working). A module's new `routes/storefront.php` is the
+  **customer** web route file, mounted at the root with route names `shop.*`.
+- Admin pages keep `auth:web` (staff guard, `users` provider) plus policies and
+  permissions. Storefront account pages use `auth:customer` (`shopper_accounts`). A
+  shopper session never satisfies `auth:web`, and staff get no storefront account.
+- Catalog admin screens drop their `catalog/` URL segment (`/admin/products`,
+  `/admin/categories`, ...) as in the owner's URL list; their route names keep the
+  `catalog.` prefix.
+- Staff sign in at `/admin/login`; shoppers at `/login`. Guests are sent to the login page
+  of the area they asked for.
+- Old admin bookmarks (`/dashboard`, `/orders/...`, `/catalog/...` and the other admin
+  paths that the storefront does not use) answer a permanent redirect to the `/admin` path.
+- Product pages are `/products/{slug}`, with a canonical link, a meta description and
+  schema.org `Product` data. Hidden products answer 404.
+- The staff mobile screens stay at `/mobile/*` until Phase 7 (D4).
+
+### D11. Product reviews: verified purchasers, staff approval — Approved 2026-12-07 (owner)
+
+**Owner direction:** only shoppers who bought the product can review it, and a review is
+published only after staff approve it.
+
+**Implementation approach:**
+- A shopper may review a product once, and only if they have an order containing it that
+  was delivered. The review links to that order item.
+- New reviews are `pending`. Staff with the new review permissions approve or reject them in
+  the admin; only `approved` reviews are shown on the storefront, in the API and in the
+  product's average rating.
+- Permissions follow D7 (a constant pair and one grant migration).

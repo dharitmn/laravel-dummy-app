@@ -13,7 +13,8 @@ All feature code lives in `app/Modules/<Module>/`:
 ```
 app/Modules/<Module>/
   Enums/                     status enums
-  Http/Controllers/Web/      Blade + Livewire pages (session auth)
+  Http/Controllers/Web/      admin Blade + Livewire pages (guard web)
+  Http/Controllers/Storefront/  customer website pages (guard customer, Phase 6)
   Http/Controllers/Api/      JSON API (Sanctum tokens)
   Http/Requests/             Form Requests
   Http/Resources/            API Resources
@@ -21,7 +22,8 @@ app/Modules/<Module>/
   Policies/
   Repositories/              present in older modules only
   Services/                  business logic
-  routes/web.php, api.php, mobile.php
+  Support/                   small value objects and helpers (optional)
+  routes/web.php, storefront.php, api.php, customer-api.php, mobile.php
 ```
 
 `app/Providers/ModuleServiceProvider.php` loads each module's route files from an
@@ -30,26 +32,34 @@ because `glob()` fails inside the NativePHP runtime on Android. Route files (A11
 
 | File | Meaning | Mounted at | Route names |
 | --- | --- | --- | --- |
-| `routes/web.php` | Blade/Livewire pages | as written (staff routes use `auth:web`) | as written |
+| `routes/web.php` | admin Blade/Livewire pages (`auth:web`) | `/admin` (since Phase 6, D10) | as written, unchanged by the prefix |
+| `routes/storefront.php` | customer website pages, middleware `web` (`auth:customer` for account pages) | site root (Phase 6, D10) | `shop.*` |
 | `routes/mobile.php` | staff mobile Blade screens | as written | `mobile.*` |
 | `routes/api.php` | staff API | `/api/v1/admin` (the legacy `/api/v1` mount was removed in Phase 4.1) | `api.admin.*` |
 | `routes/customer-api.php` | shopper API | `/api/v1` | `api.shop.*` |
 
 The provider adds the prefix, the name prefix and the `api` middleware group; API route
-files must not add `api/v1` themselves.
+files must not add `api/v1` themselves, and admin route files must not add `admin`.
+
+The root `routes/web.php` holds only `/admin` (staff to the dashboard, guests to
+`/admin/login`) and the permanent redirects from pre-Phase 6 admin bookmarks
+(`/dashboard`, `/orders/...`, `/catalog/products` → `/admin/products`, ...). The storefront
+home `/` is in `Catalog/routes/storefront.php`. All admin paths in the table below are under
+`/admin` since Phase 6.
 
 | Module | Responsibility |
 | --- | --- |
-| Account | `ShopperAccount` model, shopper registration and token login API (Phase 1); profile, password change and reset, address book with GST state codes (Phase 4); read-only shopper admin screens under `/shoppers` (Phase 5) |
-| Cart | Guest and shopper carts priced from the live catalog, guest token, merge on login (Phase 4, A19) |
-| Wishlist | Shopper wishlist (Phase 4) |
+| Account | `ShopperAccount` model, shopper registration and token login API (Phase 1); profile, password change and reset, address book with GST state codes (Phase 4); read-only shopper admin screens under `/shoppers` (Phase 5); `ShopperAuthService` (registration, credentials, password reset, profile and password change for API and website), storefront sign-in, registration, password reset and `/account` pages (Phase 6) |
+| Cart | Guest and shopper carts priced from the live catalog, guest token, merge on login (Phase 4, A19); `StorefrontCart` (the website's cart: the shopper's, or a guest token kept in the session, merged on sign-in) and the `/cart` page (Phase 6) |
+| Wishlist | Shopper wishlist (Phase 4); `/wishlist` page (Phase 6) |
+| Review | Product reviews (Phase 6, D11, A21): `ReviewService` (eligibility, submit, moderation, published list, average), customer API, product page section, admin moderation under `/reviews` |
 | Shipping | Shipping methods with soft delete, `ShippingProvider` contract with the flat-rate driver, admin screens under `/shipping-methods` (Phase 4) |
 | Marketing | Coupons and coupon usage (`CouponService`, Phase 4, A18); coupon and banner admin screens under `/coupons` and `/banners`, `BannerService` and the public banners API (Phase 5, A20) |
-| Checkout | `TaxService` (GST), `PricingService` (quote), `OrderPlacementService` (idempotent order placement with stock locking) (Phase 4, A18) |
-| Order | Orders, items, address snapshots, status history, shipments, `OrderLifecycleService` (fulfilment, cancellation, returns), shopper and staff order APIs, order notifications (Phase 4, A16); order admin screens under `/orders`, `OrderSearch`, shared order form requests, GST invoices (`InvoiceService`, issued when an order ships, D8) (Phase 5) |
-| Payment | `PaymentGateway` contract with Razorpay and fake drivers, `PaymentService` (intent, verify, webhooks, expiry, orphan refunds), `RefundService`, webhook ledger and job (Phase 4, A17) |
+| Checkout | `TaxService` (GST), `PricingService` (quote), `OrderPlacementService` (idempotent order placement with stock locking) (Phase 4, A18); `/checkout` page and order confirmation (Phase 6) |
+| Order | Orders, items, address snapshots, status history, shipments, `OrderLifecycleService` (fulfilment, cancellation, returns), shopper and staff order APIs, order notifications (Phase 4, A16); order admin screens under `/orders`, `OrderSearch`, shared order form requests, GST invoices (`InvoiceService`, issued when an order ships, D8) (Phase 5); `/account/orders` pages with cancel and invoice download (Phase 6) |
+| Payment | `PaymentGateway` contract with Razorpay and fake drivers, `PaymentService` (intent, verify, webhooks, expiry, orphan refunds), `RefundService`, webhook ledger and job (Phase 4, A17); website payment page that opens Razorpay Checkout and posts the result back for server-side verification (Phase 6) |
 | Auth | Staff web login, password reset, email verification, staff API token login, failed-login activity log |
-| Catalog | HSN codes and GST rates, category tree, brands, attributes and values, products, variants, images, publish workflow; admin screens under `/catalog` (Phase 2, rules in A13) |
+| Catalog | HSN codes and GST rates, category tree, brands, attributes and values, products, variants, images, publish workflow; admin screens under `/admin/products`, `/admin/categories`, ... (Phase 2, rules in A13; the `catalog/` URL segment was dropped in Phase 6, route names keep `catalog.`); storefront home, listing, category and product pages (Phase 6) |
 | Inventory | Default warehouse, stock per variant and warehouse, `StockService` (locked adjustments, stock counts, append-only ledger, low-stock alerts), admin screens under `/inventory` (Phase 3, rules in A15) |
 | User | Staff user management, staff profile, push token storage |
 | RolePermission | Roles and permissions (Spatie), `StaffRole` enum, protected `super-admin` and `admin` roles |
@@ -76,6 +86,14 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 - **Staff API:** `/api/v1/admin/*`, `auth:sanctum` + `audience:staff` → module Api
   controller → same Service → API Resource wrapped in the `ApiResponses` envelope.
 - **Shopper API:** `/api/v1/*`, `auth:sanctum` + `audience:shopper` where login is needed.
+- **Storefront website (Phase 6):** session guard `customer` → module Storefront controller
+  → the same Service and API Resource the shopper API uses (resolved to an array for the
+  Blade view). Account, wishlist and checkout pages need `auth:customer`; under that
+  middleware `$request->user()` is the shopper, so the API form requests work unchanged.
+  Business-rule refusals come back as an error toast and `back()`. Where logic lived in an
+  API controller it was moved into the service or resource first (for example
+  `PricingService::shippingOptions()`, `PaymentService::outcomeMessage()`,
+  `InvoiceResource::downloadUrl()`), so the website and the app cannot drift apart.
 - **One rule set for web and API (Phase 5):** where an admin screen and the staff API do
   the same thing, they share the form request (for example
   `Order/Http/Requests/RefundOrderRequest`, `Report/Http/Requests/SalesReportRequest`) and
@@ -94,7 +112,7 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 | | Staff | Shoppers |
 | --- | --- | --- |
 | Model, table | `App\Models\User`, `users` | `App\Modules\Account\Models\ShopperAccount`, `shopper_accounts` |
-| Web guard | `web` (session) | `customer` (session; storefront arrives in Phase 6) |
+| Web guard | `web` (session), sign-in at `/admin/login` | `customer` (session, storefront website since Phase 6), sign-in at `/login` |
 | Password broker | `users` → `password_reset_tokens` | `shopper_accounts` → `shopper_password_reset_tokens` |
 | API token ability, lifetime | `staff`, 30 days | `shopper`, 60 days |
 | API route guard | `auth:sanctum` + `audience:staff` | `auth:sanctum` + `audience:shopper` |
@@ -109,7 +127,10 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
   `php artisan staff:grant-super-admin {email}`.
 - Staff may update only projects assigned to them (`ProjectPolicy`).
 - Rate limiters (`AppServiceProvider`): `api`, `login` (per email and IP), `register`
-  (per IP).
+  (per IP), `catalog`, `webhooks`, `coupon`, `password-reset`.
+- Guests are sent to the sign-in page of the area they asked for (`/admin/login` or
+  `/login`). Signing out of the shop leaves a staff session in the same browser untouched,
+  and a shopper session never opens an admin page.
 - India store settings (currency, seller GSTIN and state, GST and cash-on-delivery rules)
   live in `settings`; GST state codes in `config/india.php`.
 
@@ -135,6 +156,15 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
   page was rendered, so a double submit refunds once). Coupon and banner screens are plain
   resource forms. The printable invoice (`invoices/show.blade.php`) is a standalone HTML page
   with inline styles, so it prints without the app layout or Vite assets.
+- Storefront (Phase 6): layout `components/shop-layout.blade.php` (title, meta description,
+  canonical and `noindex` slots, header category menu and cart count from a view composer
+  in `AppServiceProvider`, no admin links), components `shop-price` (₹, MRP struck
+  through, % off), `shop-product-card`, `shop-account` (account menu), `shop-auth-card`,
+  `shop-order-status`; views in `resources/views/shop/`. Pages are server-rendered Blade
+  forms; Alpine (shipped with Livewire) only switches variants and images on the product
+  page. Product pages carry a canonical link, Open Graph tags and schema.org `Product`
+  JSON-LD (Offer or AggregateOffer in INR, `aggregateRating` once a product has approved
+  reviews). Filtered and search listings are `noindex`.
 - New Tailwind classes in Blade files need `npm run build` before they appear.
 - Livewire tables keep search and filters in the URL (`#[Url]`) and paginate server-side.
 
@@ -161,7 +191,7 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 
 ```
  Admin portal          Storefront website         Customer mobile app
- (Livewire, guard web) (Livewire, guard customer)  (NativePHP, Sanctum 'shopper' token)
+ (Livewire, guard web) (Blade, guard customer)     (NativePHP, Sanctum 'shopper' token)
           \                     |                         /
            \                    |                HTTP /api/v1
             +------- Services and Actions (one implementation) -------+
@@ -177,9 +207,10 @@ Follow the existing `app/Modules/<Module>` layout:
 
 | Module | Responsibility |
 | --- | --- |
-| Account, Catalog, Inventory, Cart, Wishlist, Checkout, Order, Payment, Shipping, Marketing, Report | Built (Phases 1–5, see section 1). Still to come on them: the storefront `customer` guard pages (Phase 6), credit notes (Order, not scheduled, K35), courier integrations (Shipping, later) |
-| Review | Product reviews and ratings |
-| Storefront | Customer-facing website pages and layout |
+| Account, Catalog, Inventory, Cart, Wishlist, Checkout, Order, Payment, Shipping, Marketing, Report, Review | Built (Phases 1–6, see section 1). Still to come on them: courier integrations (Shipping, later) |
+
+The storefront website is not a module of its own: each module serves its customer pages
+from `Http/Controllers/Storefront` and `routes/storefront.php` (Phase 6).
 
 ### Identity and separation (D2) — built in Phase 1, see section 1
 
@@ -197,7 +228,8 @@ Follow the existing `app/Modules/<Module>` layout:
   later phase adds its module's permissions in `resource.action` form and grants them to
   the matching commerce role, additively (D7): a seeder constant pair plus one migration
   that calls `RolePermissionSeeder::grant()`. Phase 2 did this for the catalog, Phase 3 for
-  inventory, Phase 4 for shipping methods, orders and refunds (A16).
+  inventory, Phase 4 for shipping methods, orders and refunds (A16), Phase 5 for shoppers,
+  coupons, banners and reports (A20), Phase 6 for reviews (A21).
 
 ### Payments (D3, A17) — built in Phase 4
 

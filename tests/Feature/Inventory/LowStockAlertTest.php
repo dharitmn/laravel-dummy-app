@@ -138,6 +138,6 @@ class LowStockAlertTest extends TestCase
         app(SettingsService::class)->update(['notifications.email_enabled' => false]);
 
         $this->assertSame(['database'], $notification->via($this->inventoryManager));
-        $this->assertStringContainsString('/inventory/variants/'.$this->variant->id, $notification->toMail($this->inventoryManager)->actionUrl);
+        $this->assertStringContainsString('/admin/inventory/variants/'.$this->variant->id, $notification->toMail($this->inventoryManager)->actionUrl);
     }
 }

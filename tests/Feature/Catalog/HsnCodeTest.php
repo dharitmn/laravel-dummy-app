@@ -18,8 +18,8 @@ class HsnCodeTest extends TestCase
     public function test_an_admin_creates_an_hsn_code_with_its_gst_rate(): void
     {
         $this->actingAs($this->admin())
-            ->post('/catalog/hsn-codes', ['code' => ' 6109 ', 'description' => 'T-shirts, knitted', 'gst_rate' => '5', 'is_active' => '1'])
-            ->assertRedirect('/catalog/hsn-codes')
+            ->post('/admin/hsn-codes', ['code' => ' 6109 ', 'description' => 'T-shirts, knitted', 'gst_rate' => '5', 'is_active' => '1'])
+            ->assertRedirect('/admin/hsn-codes')
             ->assertSessionHasNoErrors();
 
         $hsn = HsnCode::query()->sole();
@@ -32,15 +32,15 @@ class HsnCodeTest extends TestCase
     {
         $this->actingAs($this->admin());
 
-        $this->post('/catalog/hsn-codes', ['code' => '123', 'description' => 'x', 'gst_rate' => '5'])
+        $this->post('/admin/hsn-codes', ['code' => '123', 'description' => 'x', 'gst_rate' => '5'])
             ->assertSessionHasErrors('code');
-        $this->post('/catalog/hsn-codes', ['code' => '61AB', 'description' => 'x', 'gst_rate' => '5'])
+        $this->post('/admin/hsn-codes', ['code' => '61AB', 'description' => 'x', 'gst_rate' => '5'])
             ->assertSessionHasErrors('code');
-        $this->post('/catalog/hsn-codes', ['code' => '6109', 'description' => 'x', 'gst_rate' => '101'])
+        $this->post('/admin/hsn-codes', ['code' => '6109', 'description' => 'x', 'gst_rate' => '101'])
             ->assertSessionHasErrors('gst_rate');
-        $this->post('/catalog/hsn-codes', ['code' => '6109', 'description' => 'x', 'gst_rate' => '-1'])
+        $this->post('/admin/hsn-codes', ['code' => '6109', 'description' => 'x', 'gst_rate' => '-1'])
             ->assertSessionHasErrors('gst_rate');
-        $this->post('/catalog/hsn-codes', ['code' => '6109', 'description' => 'x', 'gst_rate' => '5.125'])
+        $this->post('/admin/hsn-codes', ['code' => '6109', 'description' => 'x', 'gst_rate' => '5.125'])
             ->assertSessionHasErrors('gst_rate');
 
         $this->assertSame(0, HsnCode::query()->count());
@@ -51,7 +51,7 @@ class HsnCodeTest extends TestCase
         $this->actingAs($this->admin());
 
         foreach (['0', '0.25', '3', '40'] as $i => $rate) {
-            $this->post('/catalog/hsn-codes', ['code' => '710'.$i, 'description' => 'x', 'gst_rate' => $rate])
+            $this->post('/admin/hsn-codes', ['code' => '710'.$i, 'description' => 'x', 'gst_rate' => $rate])
                 ->assertSessionHasNoErrors();
         }
 
@@ -63,7 +63,7 @@ class HsnCodeTest extends TestCase
         HsnCode::factory()->create(['code' => '6109']);
 
         $this->actingAs($this->admin())
-            ->post('/catalog/hsn-codes', ['code' => '6109', 'description' => 'Again', 'gst_rate' => '5'])
+            ->post('/admin/hsn-codes', ['code' => '6109', 'description' => 'Again', 'gst_rate' => '5'])
             ->assertSessionHasErrors('code');
     }
 
@@ -72,7 +72,7 @@ class HsnCodeTest extends TestCase
         $hsn = HsnCode::factory()->create(['code' => '6109', 'gst_rate' => '5.00']);
 
         $this->actingAs($this->admin())
-            ->put("/catalog/hsn-codes/{$hsn->id}", ['code' => '6109', 'description' => 'T-shirts', 'gst_rate' => '12', 'is_active' => '1'])
+            ->put("/admin/hsn-codes/{$hsn->id}", ['code' => '6109', 'description' => 'T-shirts', 'gst_rate' => '12', 'is_active' => '1'])
             ->assertSessionHasNoErrors();
 
         $this->assertSame('12.00', $hsn->fresh()->gst_rate);
@@ -86,10 +86,10 @@ class HsnCodeTest extends TestCase
 
         $this->actingAs($this->admin());
 
-        $this->delete("/catalog/hsn-codes/{$used->id}")->assertSessionHas('error');
+        $this->delete("/admin/hsn-codes/{$used->id}")->assertSessionHas('error');
         $this->assertModelExists($used);
 
-        $this->delete("/catalog/hsn-codes/{$unused->id}")->assertSessionHas('success');
+        $this->delete("/admin/hsn-codes/{$unused->id}")->assertSessionHas('success');
         $this->assertModelMissing($unused);
     }
 
@@ -97,7 +97,7 @@ class HsnCodeTest extends TestCase
     {
         HsnCode::factory()->create(['code' => '6109', 'description' => 'T-shirts', 'gst_rate' => '5.00']);
 
-        $this->actingAs($this->admin())->get('/catalog/hsn-codes')
+        $this->actingAs($this->admin())->get('/admin/hsn-codes')
             ->assertOk()
             ->assertSee('6109')
             ->assertSee('5%');

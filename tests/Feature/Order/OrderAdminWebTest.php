@@ -45,8 +45,8 @@ class OrderAdminWebTest extends TestCase
     {
         $order = $this->placeOrder('cod');
 
-        $this->asStaff($this->withRole('product-manager'))->get('/orders')->assertForbidden();
-        $this->asStaff($this->withRole('support'))->get('/orders')
+        $this->asStaff($this->withRole('product-manager'))->get('/admin/orders')->assertForbidden();
+        $this->asStaff($this->withRole('support'))->get('/admin/orders')
             ->assertOk()
             ->assertSee($order->number)
             ->assertSee('Confirmed');
@@ -77,7 +77,7 @@ class OrderAdminWebTest extends TestCase
     {
         $order = $this->placeOrder('cod');
 
-        $this->asStaff($this->withRole('support'))->get("/orders/{$order->uuid}")
+        $this->asStaff($this->withRole('support'))->get("/admin/orders/{$order->uuid}")
             ->assertOk()
             ->assertSee($order->number)
             ->assertSee($this->variant->sku)
@@ -86,8 +86,8 @@ class OrderAdminWebTest extends TestCase
             ->assertDontSee('Update status')
             ->assertDontSee('Cancel order');
 
-        $this->post("/orders/{$order->uuid}/status", ['status' => 'processing'])->assertForbidden();
-        $this->post("/orders/{$order->uuid}/cancel", ['reason' => 'No'])->assertForbidden();
+        $this->post("/admin/orders/{$order->uuid}/status", ['status' => 'processing'])->assertForbidden();
+        $this->post("/admin/orders/{$order->uuid}/cancel", ['reason' => 'No'])->assertForbidden();
         $this->assertSame(OrderStatus::Confirmed, $order->fresh()->status);
     }
 
@@ -96,21 +96,21 @@ class OrderAdminWebTest extends TestCase
         $order = $this->placeOrder('cod');
         $this->asStaff($this->withRole('order-manager'));
 
-        $this->get("/orders/{$order->uuid}")->assertOk()->assertSee('Update status')->assertSee('Tracking number');
+        $this->get("/admin/orders/{$order->uuid}")->assertOk()->assertSee('Update status')->assertSee('Tracking number');
 
-        $this->post("/orders/{$order->uuid}/status", [
+        $this->post("/admin/orders/{$order->uuid}/status", [
             'status' => 'shipped',
             'carrier' => 'Delhivery',
             'tracking_number' => 'DL123',
             'tracking_url' => 'https://track.example.com/DL123',
-        ])->assertRedirect("/orders/{$order->uuid}")->assertSessionHas('success', "Order {$order->number} is now Shipped.");
+        ])->assertRedirect("/admin/orders/{$order->uuid}")->assertSessionHas('success', "Order {$order->number} is now Shipped.");
 
         $order->refresh();
         $this->assertSame(OrderStatus::Shipped, $order->status);
         $this->assertSame('DL123', $order->shipment->tracking_number);
         $this->assertSame([8, 0], $this->stock());
 
-        $this->get("/orders/{$order->uuid}")->assertSee('Delhivery')->assertSee('DL123');
+        $this->get("/admin/orders/{$order->uuid}")->assertSee('Delhivery')->assertSee('DL123');
     }
 
     public function test_a_disallowed_move_shows_an_error_and_changes_nothing(): void
@@ -118,12 +118,12 @@ class OrderAdminWebTest extends TestCase
         $order = $this->placeOrder('cod');
         $this->asStaff($this->withRole('order-manager'));
 
-        $this->from("/orders/{$order->uuid}")
-            ->post("/orders/{$order->uuid}/status", ['status' => 'delivered'])
-            ->assertRedirect("/orders/{$order->uuid}")
+        $this->from("/admin/orders/{$order->uuid}")
+            ->post("/admin/orders/{$order->uuid}/status", ['status' => 'delivered'])
+            ->assertRedirect("/admin/orders/{$order->uuid}")
             ->assertSessionHas('error');
 
-        $this->post("/orders/{$order->uuid}/status", ['status' => 'shipped', 'tracking_url' => 'http://insecure.example.com'])
+        $this->post("/admin/orders/{$order->uuid}/status", ['status' => 'shipped', 'tracking_url' => 'http://insecure.example.com'])
             ->assertSessionHasErrors('tracking_url');
 
         $this->assertSame(OrderStatus::Confirmed, $order->fresh()->status);
@@ -134,8 +134,8 @@ class OrderAdminWebTest extends TestCase
         $order = $this->placeOrder('cod');
         $this->asStaff($this->withRole('order-manager'));
 
-        $this->post("/orders/{$order->uuid}/cancel", ['reason' => 'Out of stock'])
-            ->assertRedirect("/orders/{$order->uuid}")
+        $this->post("/admin/orders/{$order->uuid}/cancel", ['reason' => 'Out of stock'])
+            ->assertRedirect("/admin/orders/{$order->uuid}")
             ->assertSessionHas('success', "Order {$order->number} cancelled.");
 
         $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
@@ -148,16 +148,16 @@ class OrderAdminWebTest extends TestCase
         $order = $this->placePaidOrder();
         $this->asStaff($this->withRole('order-manager'));
 
-        $this->get("/orders/{$order->uuid}")->assertOk()->assertSee('Up to ₹1,230.00 can be refunded.');
+        $this->get("/admin/orders/{$order->uuid}")->assertOk()->assertSee('Up to ₹1,230.00 can be refunded.');
 
         $form = ['idempotency_key' => 'form-key-123456', 'amount' => '100.00', 'reason' => 'Damaged box'];
-        $this->post("/orders/{$order->uuid}/refunds", $form)->assertSessionHas('success', 'Refund processed.');
-        $this->post("/orders/{$order->uuid}/refunds", $form)->assertSessionHas('success', 'Refund processed.');
+        $this->post("/admin/orders/{$order->uuid}/refunds", $form)->assertSessionHas('success', 'Refund processed.');
+        $this->post("/admin/orders/{$order->uuid}/refunds", $form)->assertSessionHas('success', 'Refund processed.');
 
         $this->assertSame(1, Refund::query()->count());
         $this->assertSame('100.00', $order->fresh()->refunded_total);
 
-        $this->post("/orders/{$order->uuid}/refunds", ['idempotency_key' => 'form-key-other', 'amount' => '5000', 'reason' => 'Too much'])
+        $this->post("/admin/orders/{$order->uuid}/refunds", ['idempotency_key' => 'form-key-other', 'amount' => '5000', 'reason' => 'Too much'])
             ->assertSessionHas('error', 'The refund must be more than ₹0.00 and at most ₹1,130.00.');
         $this->assertSame(1, Refund::query()->count());
     }
@@ -167,8 +167,8 @@ class OrderAdminWebTest extends TestCase
         $order = $this->placePaidOrder();
         $this->asStaff($this->withRole('support'));
 
-        $this->get("/orders/{$order->uuid}")->assertDontSee('can be refunded');
-        $this->post("/orders/{$order->uuid}/refunds", ['idempotency_key' => 'form-key-123456', 'amount' => '10', 'reason' => 'x'])
+        $this->get("/admin/orders/{$order->uuid}")->assertDontSee('can be refunded');
+        $this->post("/admin/orders/{$order->uuid}/refunds", ['idempotency_key' => 'form-key-123456', 'amount' => '10', 'reason' => 'x'])
             ->assertForbidden();
     }
 
@@ -176,12 +176,12 @@ class OrderAdminWebTest extends TestCase
     {
         $order = $this->placeOrder('cod');
         $this->asStaff($this->withRole('order-manager'));
-        $this->post("/orders/{$order->uuid}/status", ['status' => 'shipped']);
-        $this->post("/orders/{$order->uuid}/status", ['status' => 'delivered']);
+        $this->post("/admin/orders/{$order->uuid}/status", ['status' => 'shipped']);
+        $this->post("/admin/orders/{$order->uuid}/status", ['status' => 'delivered']);
 
-        $this->get("/orders/{$order->uuid}")->assertSee('Mark returned')->assertSee('Cash orders are refunded outside the system.');
+        $this->get("/admin/orders/{$order->uuid}")->assertSee('Mark returned')->assertSee('Cash orders are refunded outside the system.');
 
-        $this->post("/orders/{$order->uuid}/return", ['restock' => '0', 'refund' => '0', 'note' => 'Opened'])
+        $this->post("/admin/orders/{$order->uuid}/return", ['restock' => '0', 'refund' => '0', 'note' => 'Opened'])
             ->assertSessionHas('success', "Order {$order->number} marked returned.");
 
         $this->assertSame(OrderStatus::Returned, $order->fresh()->status);
@@ -201,7 +201,7 @@ class OrderAdminWebTest extends TestCase
             'error' => 'Gateway timeout',
         ]);
 
-        $this->asStaff($this->withRole('support'))->get("/orders/{$order->uuid}")
+        $this->asStaff($this->withRole('support'))->get("/admin/orders/{$order->uuid}")
             ->assertOk()
             ->assertSee('A refund for this order failed at the payment gateway.')
             ->assertSee('Gateway timeout');
@@ -209,7 +209,7 @@ class OrderAdminWebTest extends TestCase
 
     public function test_the_sidebar_shows_orders_only_with_permission(): void
     {
-        $this->asStaff($this->withRole('support'))->get('/dashboard')->assertSee(route('orders.index'));
-        $this->asStaff($this->withRole('product-manager'))->get('/dashboard')->assertDontSee(route('orders.index'));
+        $this->asStaff($this->withRole('support'))->get('/admin/dashboard')->assertSee(route('orders.index'));
+        $this->asStaff($this->withRole('product-manager'))->get('/admin/dashboard')->assertDontSee(route('orders.index'));
     }
 }

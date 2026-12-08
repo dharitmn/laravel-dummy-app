@@ -28,11 +28,19 @@ return Application::configure(basePath: dirname(__DIR__))
                 Request::HEADER_X_FORWARDED_PROTO
         );
 
-        // Inside the NativePHP shell, unauthenticated users get the mobile login.
+        // Guests go to the sign-in page of the area they asked for (decision D10): the
+        // staff mobile screens, the admin portal (/admin) or the storefront.
         $middleware->redirectGuestsTo(function (Request $request) {
-            return $request->is('mobile*')
-                ? route('mobile.login')
-                : route('login');
+            return match (true) {
+                $request->is('mobile*') => route('mobile.login'),
+                $request->is('admin', 'admin/*') => route('login'),
+                default => route('shop.login'),
+            };
+        });
+
+        // Signed-in users who open a sign-in page go to the home of that area.
+        $middleware->redirectUsersTo(function (Request $request) {
+            return $request->is('admin', 'admin/*') ? route('dashboard') : route('shop.account');
         });
 
         $middleware->alias([

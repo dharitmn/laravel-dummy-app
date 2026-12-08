@@ -14,7 +14,7 @@ Rules for every migration:
 - Public identifiers use UUIDs; internal foreign keys use `id`.
 - No new foreign key may point at the CRM tables `customers` or `projects` (D1).
 
-## Part 1 — Existing tables (verified 2026-12-07, including Phase 5)
+## Part 1 — Existing tables (verified 2026-12-08, including Phase 6)
 
 ### Domain tables
 
@@ -591,6 +591,35 @@ totals, which never change after the order is placed. Relationships: Order hasOn
 (`invoice`); Invoice belongsTo Order and uses `uuid` as its route key. Activity logging on
 Banner (log name `marketing`).
 
+### Review tables (Phase 6, migrations `2026_12_08_600001`–`600002`)
+
+`600001` creates the table; `600002` grants the review permissions (see Seed data). Phase 6
+changes no existing table: the storefront website pages use the Phase 4 tables.
+
+**product_reviews** — one review per shopper and product, published after staff approval
+(D11, A21)
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | bigint PK | |
+| uuid | uuid | unique; public id and route key |
+| product_id | FK products | cascade on delete |
+| shopper_account_id | FK shopper_accounts | cascade on delete; unique (`product_id`, `shopper_account_id`) |
+| order_item_id | FK order_items | nullable, null on delete; the delivered order line that made the shopper eligible |
+| rating | unsigned tinyint | 1–5 (checked by the form request) |
+| title | string(120) | nullable |
+| body | text | nullable; up to 2000 characters (form request) |
+| status | string(20) | `pending` (default), `approved`, `rejected` (`ReviewStatus`); index (`product_id`, `status`) and (`status`, `created_at`) |
+| moderated_by | FK users | nullable, null on delete; the staff member who approved or rejected |
+| moderated_at | timestamp | nullable |
+| moderation_note | string | nullable; internal, never shown to shoppers |
+| timestamps | | |
+
+Relationships: Product hasMany ProductReview (`reviews`); ProductReview belongsTo Product,
+ShopperAccount (`shopper`, including soft-deleted accounts), OrderItem and User
+(`moderator`). Only `approved` rows are listed or counted (scope `approved`). Activity
+logging on ProductReview (log name `reviews`).
+
 ### Framework and package tables
 
 `password_reset_tokens` (staff), `sessions`, `cache`, `cache_locks`, `jobs`,
@@ -631,7 +660,10 @@ Banner (log name `marketing`).
   adds `shoppers.view`, `coupons.*`, `banners.*` and `reports.view`
   (`SALES_ADMIN_PERMISSIONS`), granted to super-admin and admin (all), order-manager and
   support (`shoppers.view`) and marketing (`coupons.*`, `banners.*`); migration
-  `2026_12_07_500001` grants only these.
+  `2026_12_07_500001` grants only these. Phase 6 adds `reviews.view` and
+  `reviews.moderate` (`REVIEW_PERMISSIONS`), granted to super-admin and admin (both),
+  marketing (both) and support (`reviews.view`); migration `2026_12_08_600002` grants only
+  these (A21).
 - Settings: migration `2026_12_07_300004` adds `inventory.low_stock_threshold` (integer,
   default 5) through `SettingsSeeder`, without overwriting existing values. Phase 4 adds
   no settings; it reads `store.state_code`, `tax.*` and `payments.*` (Phase 1). Values that
@@ -649,6 +681,8 @@ columns and constraints; every table also has `id` and timestamps.
 
 - Shopper accounts — Phase 1; catalog — Phase 2; inventory — Phase 3. See Part 1.
 - Banners, invoices and invoice sequences — Phase 5. See Part 1, "Sales admin tables".
+- Product reviews — Phase 6, as proposed plus moderation columns (`uuid`, `moderated_by`,
+  `moderated_at`, `moderation_note`). See Part 1, "Review tables".
   The proposed `tax_invoices` table was built as `invoices`, with seller and buyer
   snapshots and a per-year sequence table.
 - Shopper addresses, carts, wishlists, shipping methods, coupons, orders, payments,
@@ -658,18 +692,6 @@ columns and constraints; every table also has `id` and timestamps.
   globally; `orders` keeps shipping, coupon and seller-state snapshots; `refunds` has its
   own `idempotency_key`; `shipments` has no `status` or `shipping_method_id` (the order
   status and `orders.shipping_method_*` carry them) and is limited to one per order.
-
-### Credit notes [not scheduled] (K35)
-
-| Table | Key columns and constraints |
-| --- | --- |
-| credit_notes | invoice_id FK, number unique (own series), financial_year, issued_at, reason, totals; one per refund or return after an invoice |
-
-### Reviews [Phase 6]
-
-| Table | Key columns and constraints |
-| --- | --- |
-| product_reviews | product_id, shopper_account_id, order_item_id nullable, rating tinyint, title, body, status (pending, approved, rejected); unique (product_id, shopper_account_id) |
 
 ### Notifications
 

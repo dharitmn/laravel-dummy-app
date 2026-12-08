@@ -20,15 +20,15 @@ class AttributeTest extends TestCase
     {
         $this->actingAs($this->productManager());
 
-        $this->post('/catalog/attributes', ['name' => 'Size'])->assertSessionHasNoErrors();
+        $this->post('/admin/attributes', ['name' => 'Size'])->assertSessionHasNoErrors();
         $size = Attribute::query()->sole();
 
         foreach (['S', 'M', 'L'] as $value) {
-            $this->post("/catalog/attributes/{$size->id}/values", ['value' => $value])->assertSessionHasNoErrors();
+            $this->post("/admin/attributes/{$size->id}/values", ['value' => $value])->assertSessionHasNoErrors();
         }
 
         $this->assertSame(['S', 'M', 'L'], $size->values()->pluck('value')->all());
-        $this->get("/catalog/attributes/{$size->id}/edit")->assertOk()->assertSee('Add value');
+        $this->get("/admin/attributes/{$size->id}/edit")->assertOk()->assertSee('Add value');
     }
 
     public function test_a_duplicate_value_is_refused(): void
@@ -37,7 +37,7 @@ class AttributeTest extends TestCase
         AttributeValue::factory()->create(['attribute_id' => $size->id, 'value' => 'XL', 'slug' => 'xl']);
 
         $this->actingAs($this->productManager())
-            ->post("/catalog/attributes/{$size->id}/values", ['value' => 'xl'])
+            ->post("/admin/attributes/{$size->id}/values", ['value' => 'xl'])
             ->assertSessionHas('error');
 
         $this->assertSame(1, $size->values()->count());
@@ -49,7 +49,7 @@ class AttributeTest extends TestCase
         $colourValue = AttributeValue::factory()->create();
 
         $this->actingAs($this->productManager())
-            ->delete("/catalog/attributes/{$size->id}/values/{$colourValue->id}")
+            ->delete("/admin/attributes/{$size->id}/values/{$colourValue->id}")
             ->assertNotFound();
     }
 
@@ -61,8 +61,8 @@ class AttributeTest extends TestCase
 
         $this->actingAs($this->productManager());
 
-        $this->delete("/catalog/attributes/{$attribute->id}/values/{$value->id}")->assertSessionHas('error');
-        $this->delete("/catalog/attributes/{$attribute->id}")->assertSessionHas('error');
+        $this->delete("/admin/attributes/{$attribute->id}/values/{$value->id}")->assertSessionHas('error');
+        $this->delete("/admin/attributes/{$attribute->id}")->assertSessionHas('error');
 
         $this->assertModelExists($value);
         $this->assertModelExists($attribute);
@@ -73,7 +73,7 @@ class AttributeTest extends TestCase
         $value = AttributeValue::factory()->create();
 
         $this->actingAs($this->productManager())
-            ->delete("/catalog/attributes/{$value->attribute_id}")
+            ->delete("/admin/attributes/{$value->attribute_id}")
             ->assertSessionHas('success');
 
         $this->assertModelMissing($value);

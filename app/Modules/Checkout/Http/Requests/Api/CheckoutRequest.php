@@ -10,7 +10,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Body of POST /checkout/quote and POST /checkout. Addresses must be the shopper's own.
+ * Body of POST /checkout/quote and POST /checkout (customer API), and of the storefront
+ * website's place-order form. Addresses must be the shopper's own.
  * Prices and totals are never accepted from the client.
  */
 class CheckoutRequest extends FormRequest
@@ -34,7 +35,7 @@ class CheckoutRequest extends FormRequest
             'billing_address_id' => ['nullable', 'uuid', $own()],
             'shipping_method' => ['required', 'string', 'max:50'],
             'coupon_code' => ['nullable', 'string', 'max:40'],
-            'payment_method' => [$this->routeIs('api.shop.checkout.store') ? 'required' : 'nullable', Rule::enum(PaymentChoice::class)],
+            'payment_method' => [$this->routeIs('api.shop.checkout.store', 'shop.checkout.store') ? 'required' : 'nullable', Rule::enum(PaymentChoice::class)],
         ];
     }
 

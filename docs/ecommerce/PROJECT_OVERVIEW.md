@@ -7,8 +7,8 @@ three interfaces on one backend:
 
 | Interface | Audience | Technology |
 | --- | --- | --- |
-| Admin web portal | Staff: catalog, inventory, orders, payments, marketing, system | Livewire 4 + Blade, existing admin layout |
-| Storefront website | Shoppers: browse, cart, checkout, account | Livewire 4 + Blade, new storefront layout |
+| Admin web portal | Staff: catalog, inventory, orders, payments, marketing, reviews, system | Livewire 4 + Blade, existing admin layout, under `/admin` (D10) |
+| Storefront website | Shoppers: browse, cart, checkout, account, reviews | Blade (Livewire 4 available), storefront layout, at the site root (D10); built in Phase 6 |
 | Customer mobile app | Shoppers, same core features as the storefront | NativePHP Mobile v4 |
 
 This is a long-term commercial project. Work proceeds in reviewed phases (see
@@ -27,6 +27,8 @@ decision retires it.
 | Stock | One default warehouse; schema supports many |
 | CRM | Retired from the active app; tables and data preserved |
 | Mobile | Staff app replaced by a customer shopping app (staff app kept in Git) |
+| Website addresses | Storefront at `/`, admin under `/admin` (D10) |
+| Reviews | Only buyers with a delivered order; published after staff approval (D11) |
 | Premium NativePHP plugins | Deferred. Secure token storage is required before production release |
 
 ## What exists today (verified 2026-12-07)

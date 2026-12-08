@@ -84,6 +84,16 @@ class CartService
     }
 
     /**
+     * The variant a shopper named by its public id. Whether it can be bought is checked
+     * when it is added (checkedQuantity) and on every read (lines).
+     */
+    public function variant(string $uuid): ProductVariant
+    {
+        return ProductVariant::query()->where('uuid', $uuid)->first()
+            ?? throw new CartRuleViolation('This item is not available.');
+    }
+
+    /**
      * Adds $quantity to the line for $variant (creating it).
      */
     public function add(Cart $cart, ProductVariant $variant, int $quantity): CartItem

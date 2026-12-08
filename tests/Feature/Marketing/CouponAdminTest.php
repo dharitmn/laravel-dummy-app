@@ -44,18 +44,18 @@ class CouponAdminTest extends TestCase
 
     public function test_only_coupon_staff_see_the_screens(): void
     {
-        $this->asStaff($this->withRole('order-manager'))->get('/coupons')->assertForbidden();
-        $this->get('/dashboard')->assertDontSee(route('coupons.index'));
+        $this->asStaff($this->withRole('order-manager'))->get('/admin/coupons')->assertForbidden();
+        $this->get('/admin/dashboard')->assertDontSee(route('coupons.index'));
 
-        $this->asStaff($this->withRole('marketing'))->get('/coupons')->assertOk()->assertSee('No coupons yet');
-        $this->get('/dashboard')->assertSee(route('coupons.index'));
+        $this->asStaff($this->withRole('marketing'))->get('/admin/coupons')->assertOk()->assertSee('No coupons yet');
+        $this->get('/admin/dashboard')->assertSee(route('coupons.index'));
     }
 
     public function test_marketing_creates_a_coupon_with_dates_in_store_time(): void
     {
         $this->asStaff($this->withRole('marketing'))
-            ->post('/coupons', $this->form())
-            ->assertRedirect('/coupons')
+            ->post('/admin/coupons', $this->form())
+            ->assertRedirect('/admin/coupons')
             ->assertSessionHas('success', 'Coupon DIWALI10 created.');
 
         $coupon = Coupon::query()->sole();
@@ -64,8 +64,8 @@ class CouponAdminTest extends TestCase
         // 10 Dec 00:00 in Asia/Kolkata is 9 Dec 18:30 UTC.
         $this->assertSame('2026-12-09 18:30:00', $coupon->starts_at->utc()->format('Y-m-d H:i:s'));
 
-        $this->get('/coupons')->assertSee('DIWALI10')->assertSee('10 Dec 2026, 00:00');
-        $this->get("/coupons/{$coupon->id}/edit")->assertOk()->assertSee('2026-12-10T00:00', false);
+        $this->get('/admin/coupons')->assertSee('DIWALI10')->assertSee('10 Dec 2026, 00:00');
+        $this->get("/admin/coupons/{$coupon->id}/edit")->assertOk()->assertSee('2026-12-10T00:00', false);
     }
 
     public function test_coupon_rules_are_validated(): void
@@ -73,14 +73,14 @@ class CouponAdminTest extends TestCase
         Coupon::factory()->create(['code' => 'TAKEN']);
         $this->asStaff($this->withRole('marketing'));
 
-        $this->post('/coupons', $this->form(['code' => 'taken']))->assertSessionHasErrors('code');
-        $this->post('/coupons', $this->form(['code' => 'BAD CODE!']))->assertSessionHasErrors('code');
-        $this->post('/coupons', $this->form(['value' => '150']))->assertSessionHasErrors('value');
-        $this->post('/coupons', $this->form(['ends_at' => '2026-12-01T00:00']))->assertSessionHasErrors('ends_at');
+        $this->post('/admin/coupons', $this->form(['code' => 'taken']))->assertSessionHasErrors('code');
+        $this->post('/admin/coupons', $this->form(['code' => 'BAD CODE!']))->assertSessionHasErrors('code');
+        $this->post('/admin/coupons', $this->form(['value' => '150']))->assertSessionHasErrors('value');
+        $this->post('/admin/coupons', $this->form(['ends_at' => '2026-12-01T00:00']))->assertSessionHasErrors('ends_at');
         $this->assertSame(1, Coupon::query()->count());
 
         // Fixed coupons ignore the percentage cap.
-        $this->post('/coupons', $this->form(['code' => 'FLAT150', 'type' => 'fixed', 'value' => '150']))->assertSessionHasNoErrors();
+        $this->post('/admin/coupons', $this->form(['code' => 'FLAT150', 'type' => 'fixed', 'value' => '150']))->assertSessionHasNoErrors();
         $this->assertNull(Coupon::query()->where('code', 'FLAT150')->sole()->max_discount);
     }
 
@@ -94,16 +94,16 @@ class CouponAdminTest extends TestCase
 
         $this->asStaff($this->withRole('marketing'));
 
-        $this->from('/coupons')->delete("/coupons/{$coupon->id}")
-            ->assertRedirect('/coupons')
+        $this->from('/admin/coupons')->delete("/admin/coupons/{$coupon->id}")
+            ->assertRedirect('/admin/coupons')
             ->assertSessionHas('error', 'TENOFF has been used on 1 order. Deactivate it instead.');
         $this->assertModelExists($coupon);
 
-        $this->put("/coupons/{$coupon->id}", $this->form(['code' => 'TENOFF', 'starts_at' => '', 'ends_at' => '', 'is_active' => '0']))
+        $this->put("/admin/coupons/{$coupon->id}", $this->form(['code' => 'TENOFF', 'starts_at' => '', 'ends_at' => '', 'is_active' => '0']))
             ->assertSessionHas('success', 'Coupon TENOFF updated.');
         $this->assertFalse($coupon->fresh()->is_active);
 
-        $this->delete("/coupons/{$unused->id}")->assertSessionHas('success', 'Coupon UNUSED deleted.');
+        $this->delete("/admin/coupons/{$unused->id}")->assertSessionHas('success', 'Coupon UNUSED deleted.');
         $this->assertModelMissing($unused);
     }
 }

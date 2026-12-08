@@ -116,6 +116,14 @@ class OrderLifecycleService
     }
 
     /**
+     * What to tell the shopper after cancel(): whether a refund was started.
+     */
+    public static function cancelledMessage(Order $order): string
+    {
+        return (float) $order->refunded_total > 0 ? 'Order cancelled. Your refund has been started.' : 'Order cancelled.';
+    }
+
+    /**
      * Cancels an order for the shopper ($staff null) or for staff. The shopper may cancel
      * until the order is packed; staff until it ships.
      */

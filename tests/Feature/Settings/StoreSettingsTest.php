@@ -17,7 +17,7 @@ class StoreSettingsTest extends TestCase
 
     private function settings(array $values)
     {
-        return $this->actingAs($this->admin())->put('/settings', ['settings' => $values]);
+        return $this->actingAs($this->admin())->put('/admin/settings', ['settings' => $values]);
     }
 
     public function test_a_fresh_install_has_inr_and_the_store_tax_and_payment_keys(): void
@@ -87,7 +87,7 @@ class StoreSettingsTest extends TestCase
 
     public function test_the_settings_page_shows_the_state_picker_and_readable_labels(): void
     {
-        $this->actingAs($this->admin())->get('/settings')
+        $this->actingAs($this->admin())->get('/admin/settings')
             ->assertOk()
             ->assertSee("Select the seller's GST state", false)
             ->assertSee('24 — Gujarat')

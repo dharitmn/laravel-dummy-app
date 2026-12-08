@@ -34,7 +34,7 @@ class ProductTest extends TestCase
     public function test_a_product_is_created_as_a_draft_with_its_first_variant(): void
     {
         $this->actingAs($this->productManager())
-            ->post('/catalog/products', $this->payload())
+            ->post('/admin/products', $this->payload())
             ->assertSessionHasNoErrors();
 
         $product = Product::query()->sole();
@@ -54,9 +54,9 @@ class ProductTest extends TestCase
     {
         $this->actingAs($this->productManager());
 
-        $this->post('/catalog/products', $this->payload(variant: ['price' => '0']))->assertSessionHasErrors('variant.price');
-        $this->post('/catalog/products', $this->payload(variant: ['price' => '10.999']))->assertSessionHasErrors('variant.price');
-        $this->post('/catalog/products', $this->payload(variant: ['price' => '700', 'mrp' => '600']))->assertSessionHasErrors('variant.mrp');
+        $this->post('/admin/products', $this->payload(variant: ['price' => '0']))->assertSessionHasErrors('variant.price');
+        $this->post('/admin/products', $this->payload(variant: ['price' => '10.999']))->assertSessionHasErrors('variant.price');
+        $this->post('/admin/products', $this->payload(variant: ['price' => '700', 'mrp' => '600']))->assertSessionHasErrors('variant.mrp');
 
         $this->assertSame(0, Product::query()->count());
     }
@@ -66,7 +66,7 @@ class ProductTest extends TestCase
         ProductVariant::factory()->create(['sku' => 'TEE-001']);
 
         $this->actingAs($this->productManager())
-            ->post('/catalog/products', $this->payload(variant: ['sku' => 'tee-001']))
+            ->post('/admin/products', $this->payload(variant: ['sku' => 'tee-001']))
             ->assertSessionHasErrors('variant.sku');
     }
 
@@ -75,13 +75,13 @@ class ProductTest extends TestCase
         $inactive = HsnCode::factory()->inactive()->create();
 
         $this->actingAs($this->productManager())
-            ->post('/catalog/products', $this->payload(['hsn_code_id' => $inactive->id]))
+            ->post('/admin/products', $this->payload(['hsn_code_id' => $inactive->id]))
             ->assertSessionHasErrors('hsn_code_id');
 
         $product = Product::factory()->withVariant()->create();
         $product->hsnCode->update(['is_active' => false]);
 
-        $this->put("/catalog/products/{$product->id}", [
+        $this->put("/admin/products/{$product->id}", [
             'name' => 'Renamed', 'category_id' => $product->category_id, 'hsn_code_id' => $product->hsn_code_id,
         ])->assertSessionHasNoErrors();
 
@@ -93,7 +93,7 @@ class ProductTest extends TestCase
         $product = Product::factory()->withVariant()->create();
         $other = HsnCode::factory()->create(['gst_rate' => '18.00']);
 
-        $this->actingAs($this->productManager())->put("/catalog/products/{$product->id}", [
+        $this->actingAs($this->productManager())->put("/admin/products/{$product->id}", [
             'name' => $product->name, 'category_id' => $product->category_id, 'hsn_code_id' => $other->id,
         ])->assertSessionHasNoErrors();
 
@@ -104,7 +104,7 @@ class ProductTest extends TestCase
     {
         $product = Product::factory()->withVariant()->create();
 
-        $this->actingAs($this->productManager())->put("/catalog/products/{$product->id}", [
+        $this->actingAs($this->productManager())->put("/admin/products/{$product->id}", [
             'name' => $product->name, 'category_id' => $product->category_id, 'hsn_code_id' => $product->hsn_code_id,
             'status' => 'published', 'published_at' => now()->toDateTimeString(),
         ]);
@@ -117,21 +117,21 @@ class ProductTest extends TestCase
         $product = Product::factory()->withVariant()->create();
         $this->actingAs($this->productManager());
 
-        $this->post("/catalog/products/{$product->id}/publish")->assertSessionHas('success');
+        $this->post("/admin/products/{$product->id}/publish")->assertSessionHas('success');
         $product->refresh();
         $this->assertSame(ProductStatus::Published, $product->status);
         $this->assertNotNull($firstPublished = $product->published_at);
         $this->assertTrue(Product::query()->visible()->whereKey($product->id)->exists());
 
-        $this->post("/catalog/products/{$product->id}/unpublish");
+        $this->post("/admin/products/{$product->id}/unpublish");
         $this->assertSame(ProductStatus::Draft, $product->fresh()->status);
         $this->assertFalse(Product::query()->visible()->whereKey($product->id)->exists());
 
         $this->travel(1)->days();
-        $this->post("/catalog/products/{$product->id}/publish");
+        $this->post("/admin/products/{$product->id}/publish");
         $this->assertEquals($firstPublished, $product->fresh()->published_at, 'first publication date is kept');
 
-        $this->post("/catalog/products/{$product->id}/archive");
+        $this->post("/admin/products/{$product->id}/archive");
         $this->assertSame(ProductStatus::Archived, $product->fresh()->status);
     }
 
@@ -144,7 +144,7 @@ class ProductTest extends TestCase
         $inactiveHsn = Product::factory()->withVariant()->create(['hsn_code_id' => HsnCode::factory()->inactive()]);
 
         foreach ([$noActiveVariant, $hiddenCategory, $inactiveHsn] as $product) {
-            $this->post("/catalog/products/{$product->id}/publish")->assertSessionHas('error');
+            $this->post("/admin/products/{$product->id}/publish")->assertSessionHas('error');
             $this->assertSame(ProductStatus::Draft, $product->fresh()->status);
         }
     }
@@ -155,7 +155,7 @@ class ProductTest extends TestCase
         $editor = User::factory()->create()->givePermissionTo(['products.view', 'products.update']);
         $product = Product::factory()->withVariant()->create();
 
-        $this->actingAs($editor)->post("/catalog/products/{$product->id}/publish")->assertForbidden();
+        $this->actingAs($editor)->post("/admin/products/{$product->id}/publish")->assertForbidden();
         $this->assertSame(ProductStatus::Draft, $product->fresh()->status);
     }
 
@@ -164,8 +164,8 @@ class ProductTest extends TestCase
         $product = Product::factory()->withVariant()->create();
 
         $this->actingAs($this->productManager())
-            ->delete("/catalog/products/{$product->id}")
-            ->assertRedirect('/catalog/products');
+            ->delete("/admin/products/{$product->id}")
+            ->assertRedirect('/admin/products');
 
         $this->assertSoftDeleted($product);
         $this->assertSame(1, ProductVariant::query()->where('product_id', $product->id)->count());
@@ -178,13 +178,13 @@ class ProductTest extends TestCase
 
         $this->actingAs($this->productManager());
 
-        $this->get("/catalog/products/{$product->id}/edit")
+        $this->get("/admin/products/{$product->id}/edit")
             ->assertOk()
             ->assertSee('FIND-ME')
             ->assertSee('₹12,34,567.00')
             ->assertSee('Publish');
 
-        $this->get('/catalog/products?q=FIND-ME')
+        $this->get('/admin/products?q=FIND-ME')
             ->assertOk()
             ->assertSee('Searchable Shirt')
             ->assertDontSee('Other Thing');

@@ -65,7 +65,7 @@ class ShopperOrderController extends Controller
 
         return $this->success(
             new OrderResource($cancelled->load(['items', 'addresses', 'histories', 'invoice'])),
-            (float) $cancelled->refunded_total > 0 ? 'Order cancelled. Your refund has been started.' : 'Order cancelled.',
+            OrderLifecycleService::cancelledMessage($cancelled),
         );
     }
 

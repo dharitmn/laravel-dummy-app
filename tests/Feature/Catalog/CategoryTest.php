@@ -20,8 +20,8 @@ class CategoryTest extends TestCase
     {
         $this->actingAs($this->productManager());
 
-        $this->post('/catalog/categories', ['name' => 'Men Shirts', 'is_active' => '1'])->assertSessionHasNoErrors();
-        $this->post('/catalog/categories', ['name' => 'Men  Shirts!', 'is_active' => '1'])->assertSessionHasNoErrors();
+        $this->post('/admin/categories', ['name' => 'Men Shirts', 'is_active' => '1'])->assertSessionHasNoErrors();
+        $this->post('/admin/categories', ['name' => 'Men  Shirts!', 'is_active' => '1'])->assertSessionHasNoErrors();
 
         $this->assertEqualsCanonicalizing(['men-shirts', 'men-shirts-2'], Category::query()->pluck('slug')->all());
     }
@@ -31,7 +31,7 @@ class CategoryTest extends TestCase
         Category::factory()->create(['slug' => 'shoes'])->delete();
 
         $this->actingAs($this->productManager())
-            ->post('/catalog/categories', ['name' => 'Shoes', 'slug' => 'shoes'])
+            ->post('/admin/categories', ['name' => 'Shoes', 'slug' => 'shoes'])
             ->assertSessionHasErrors('slug');
     }
 
@@ -47,7 +47,7 @@ class CategoryTest extends TestCase
         $this->assertSame(['Women', 'Dresses', 'Men', 'Shirts'], $tree->pluck('name')->all());
         $this->assertSame([0, 1, 0, 1], $tree->pluck('depth')->all());
 
-        $this->actingAs($this->productManager())->get('/catalog/categories')
+        $this->actingAs($this->productManager())->get('/admin/categories')
             ->assertOk()->assertSeeInOrder(['Women', 'Dresses', 'Men', 'Shirts']);
     }
 
@@ -60,14 +60,14 @@ class CategoryTest extends TestCase
         $this->actingAs($this->productManager());
 
         foreach ([$top->id, $grandchild->id] as $parentId) {
-            $this->put("/catalog/categories/{$top->id}", ['name' => 'Top', 'parent_id' => $parentId])
+            $this->put("/admin/categories/{$top->id}", ['name' => 'Top', 'parent_id' => $parentId])
                 ->assertSessionHas('error');
         }
 
         $this->assertNull($top->fresh()->parent_id);
 
         // The edit form does not even offer them.
-        $this->get("/catalog/categories/{$top->id}/edit")->assertOk()
+        $this->get("/admin/categories/{$top->id}/edit")->assertOk()
             ->assertViewHas('parents', fn ($parents) => $parents->isEmpty());
     }
 
@@ -81,9 +81,9 @@ class CategoryTest extends TestCase
 
         $this->actingAs($this->productManager());
 
-        $this->delete("/catalog/categories/{$parent->id}")->assertSessionHas('error');
-        $this->delete("/catalog/categories/{$withProducts->id}")->assertSessionHas('error');
-        $this->delete("/catalog/categories/{$empty->id}")->assertSessionHas('success');
+        $this->delete("/admin/categories/{$parent->id}")->assertSessionHas('error');
+        $this->delete("/admin/categories/{$withProducts->id}")->assertSessionHas('error');
+        $this->delete("/admin/categories/{$empty->id}")->assertSessionHas('success');
 
         $this->assertNotSoftDeleted($parent);
         $this->assertNotSoftDeleted($withProducts);

@@ -35,8 +35,9 @@ class StorefrontCatalogService
     }
 
     /**
-     * Sellable products with the relations a product card needs and the lowest active
-     * variant price as "price_from".
+     * Sellable products with the relations a product card needs, the lowest active
+     * variant price as "price_from" and the approved reviews' "review_count" and
+     * "rating_average".
      */
     public function products(): Builder
     {
@@ -46,6 +47,9 @@ class StorefrontCatalogService
             ->whereHas('hsnCode', fn (Builder $query) => $query->where('is_active', true))
             ->whereHas('variants', fn (Builder $query) => $query->where('is_active', true))
             ->withMin(['variants as price_from' => fn (Builder $query) => $query->where('is_active', true)], 'price')
+            // Approved reviews only (decision D11).
+            ->withCount(['reviews as review_count' => fn (Builder $query) => $query->where('status', 'approved')])
+            ->withAvg(['reviews as rating_average' => fn (Builder $query) => $query->where('status', 'approved')], 'rating')
             ->with([
                 'brand',
                 'category',
@@ -198,6 +202,39 @@ class StorefrontCatalogService
         };
 
         return $build(0);
+    }
+
+    /**
+     * A category shoppers can open: active, with every ancestor active. Null otherwise.
+     */
+    public function findCategory(string $slug): ?Category
+    {
+        $category = Category::query()->active()->where('slug', $slug)->first();
+
+        return $category !== null && in_array($category->id, $this->visibleCategoryIds(), true) ? $category : null;
+    }
+
+    /**
+     * The subtree of the category tree under $slug (its "children" list), or [] if absent.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function childrenOf(string $slug): array
+    {
+        $find = function (array $nodes) use (&$find, $slug): ?array {
+            foreach ($nodes as $node) {
+                if ($node['slug'] === $slug) {
+                    return $node['children'];
+                }
+                if (($found = $find($node['children'])) !== null) {
+                    return $found;
+                }
+            }
+
+            return null;
+        };
+
+        return $find($this->categoryTree()) ?? [];
     }
 
     /**

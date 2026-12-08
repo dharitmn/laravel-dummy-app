@@ -10,7 +10,7 @@ A single Laravel 13 codebase that powers both a **web portal** (Blade + Livewire
 | --- | --- |
 | Framework | Laravel 13, PHP 8.3 |
 | Database | MySQL (SQLite in-memory for tests) |
-| Web UI | Blade, Livewire 3, Tailwind CSS 4, Vite |
+| Web UI | Blade, Livewire 4, Tailwind CSS 4, Vite |
 | Mobile | NativePHP Mobile v4 (embedded Laravel, Blade mobile views) |
 | API auth | Laravel Sanctum (device tokens) |
 | Web auth | Session guard + remember me + email verification |
@@ -65,6 +65,17 @@ php artisan serve        # or use Laragon vhost http://dummy.test
 
 Seeded logins (password `password`): `admin@example.com` (admin), `manager@example.com` (manager). Local seeding also creates 25 demo customers with projects.
 
+### Web addresses (since Phase 6, decision D10)
+
+| Area | URL | Sign-in |
+| --- | --- | --- |
+| Customer storefront | `/` (home), `/products`, `/products/{slug}`, `/categories/{slug}`, `/cart`, `/checkout`, `/account`, `/wishlist` | shoppers at `/login` (guard `customer`) |
+| Admin portal | `/admin` (`/admin/dashboard`, `/admin/products`, `/admin/orders`, `/admin/reviews`, ...) | staff at `/admin/login` (guard `web`) |
+| Customer API | `/api/v1` | shopper token |
+| Staff API | `/api/v1/admin` | staff token |
+
+Old admin addresses such as `/dashboard` or `/catalog/products` redirect permanently to their `/admin` path. New Tailwind classes in Blade views need `npm run build`.
+
 Run the queue worker for mail + notifications: `php artisan queue:work`.
 
 ### Tests
@@ -74,7 +85,7 @@ php artisan test        # main suite, SQLite in memory
 composer test-mysql     # locking/concurrency suite on MySQL (database dummy_testing)
 ```
 
-The main suite (72 tests) covers staff and shopper auth, token audiences, staff roles, store settings, customer and project CRUD with policies, validation, UUID binding, notifications and the settings service. The MySQL suite needs an empty database named `dummy_testing`; it refuses to run against any database whose name does not end in `_testing`.
+The main suite (406 tests on 2026-12-08) covers staff and shopper auth, token audiences, staff roles, the catalog, inventory, cart, checkout, payments through a fake gateway, orders, invoices, reports, the storefront pages, product reviews and the CRM screens. The current count is kept in `docs/ecommerce/IMPLEMENTATION_STATUS.md`. The MySQL suite needs an empty database named `dummy_testing`; it refuses to run against any database whose name does not end in `_testing`.
 
 ## API overview (Sanctum bearer token)
 

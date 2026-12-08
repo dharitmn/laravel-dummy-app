@@ -33,7 +33,7 @@ class DashboardVisibilityTest extends TestCase
 
     public function test_a_product_manager_sees_no_crm_data_on_the_web_dashboard(): void
     {
-        $this->actingAs($this->productManager())->get('/dashboard')
+        $this->actingAs($this->productManager())->get('/admin/dashboard')
             ->assertOk()
             ->assertDontSee('Secret Project')
             ->assertDontSee('Secret Customer Ltd')
@@ -54,7 +54,7 @@ class DashboardVisibilityTest extends TestCase
 
     public function test_crm_staff_still_see_their_dashboard(): void
     {
-        $this->actingAs($this->staff())->get('/dashboard')
+        $this->actingAs($this->staff())->get('/admin/dashboard')
             ->assertOk()
             ->assertSee('Secret Project')
             ->assertSee('Upcoming deadlines');
