@@ -79,10 +79,9 @@ class PricingService
             );
         })->all();
 
-        $weight = (int) $cartLines->sum(fn (CartLine $line) => (int) $line->variant->weight_grams * $line->quantity());
         ['method' => $method, 'charge' => $charge] = $this->shipping->quote(
             $shippingMethodCode,
-            new ShippingContext($subtotal - $discount, $shippingAddress->state_code, $shippingAddress->postal_code, $weight),
+            $this->shippingContext($cartLines, $shippingAddress, $subtotal - $discount),
         );
         $shippingTax = $this->tax->forShipping($charge, $supplyType);
 
@@ -98,6 +97,32 @@ class PricingService
             $shippingAddress, $billingAddress ?? $shippingAddress, $method, $charge, $shippingTax,
             $coupon, $discount, $codAvailable, $payment,
         );
+    }
+
+    /**
+     * Shipping methods that can deliver these cart lines to $address, before any coupon,
+     * each as [method, charge in paise]. The checkout page lists them; quote() checks the
+     * chosen one again with the discount applied.
+     *
+     * @param  Collection<int, CartLine>  $cartLines
+     * @return Collection<int, array{method: \App\Modules\Shipping\Models\ShippingMethod, charge: int}>
+     */
+    public function shippingOptions(Collection $cartLines, ShopperAddress $address): Collection
+    {
+        $purchasable = $cartLines->filter(fn (CartLine $line) => $line->isPurchasable());
+        $subtotal = (int) $purchasable->sum(fn (CartLine $line) => $line->lineTotalPaise());
+
+        return $this->shipping->options($this->shippingContext($purchasable, $address, $subtotal));
+    }
+
+    /**
+     * @param  Collection<int, CartLine>  $cartLines
+     */
+    protected function shippingContext(Collection $cartLines, ShopperAddress $address, int $orderValue): ShippingContext
+    {
+        $weight = (int) $cartLines->sum(fn (CartLine $line) => (int) $line->variant->weight_grams * $line->quantity());
+
+        return new ShippingContext($orderValue, $address->state_code, $address->postal_code, $weight);
     }
 
     public function codAvailable(bool $methodAllowsCod, int $grandTotal): bool

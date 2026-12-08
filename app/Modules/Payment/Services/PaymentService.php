@@ -135,6 +135,21 @@ class PaymentService
     }
 
     /**
+     * What to tell the shopper after verify(): paid, paid too late (refunded automatically)
+     * or not completed. Shared by the customer API and the storefront website.
+     */
+    public function outcomeMessage(Order $order, string $gatewayPaymentId): string
+    {
+        $payment = Payment::query()->where('order_id', $order->id)->where('gateway_payment_id', $gatewayPaymentId)->first();
+
+        return match (true) {
+            $payment !== null && $this->isOrphan($payment, $order) => 'We received this payment after the order was closed or already paid. It is being refunded automatically.',
+            $order->payment_status->value === 'paid' => 'Payment received. Your order is confirmed.',
+            default => 'Payment not completed.',
+        };
+    }
+
+    /**
      * Records a verified webhook in the ledger and queues it. Returns false for a
      * delivery already recorded. The caller has verified nothing: this method checks the
      * signature first and throws PaymentRuleViolation when it is wrong.
