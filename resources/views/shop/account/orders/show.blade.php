@@ -1,6 +1,6 @@
 @php
     $rupees = fn ($amount) => '₹'.number_format((float) $amount, 2);
-    $at = fn (?string $iso) => $iso ? \Illuminate\Support\Carbon::parse($iso)->timezone(config('app.timezone'))->format('j M Y, g:i a') : '';
+    $at = fn (?string $iso) => $iso ? \Illuminate\Support\Carbon::parse($iso)->timezone(config('shop.timezone'))->format('j M Y, g:i a') : '';
     $statusLabels = \App\Modules\Order\Enums\OrderStatus::options();
     $addressText = fn (array $a) => collect([$a['line1'], $a['line2'], $a['landmark'], $a['city']])->filter()->implode(', ').', '.$a['state_name'].' '.$a['postal_code'];
 @endphp
@@ -92,7 +92,7 @@
                 @csrf
                 <div class="flex-1">
                     <label for="reason" class="block text-sm text-gray-700">Reason <span class="text-gray-400">(optional)</span></label>
-                    <input id="reason" name="reason" type="text" maxlength="255" value="{{ old('reason') }}" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <input id="reason" name="reason" type="text" maxlength="255" value="{{ old('reason') }}" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
                     <x-input-error :messages="$errors->get('reason')" />
                 </div>
                 <button type="submit" class="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500">Cancel order</button>

@@ -1,41 +1,41 @@
 # Next steps
 
-Last updated: 2026-12-07, after the Phase 5 merge and owner decision D9. Rewrite this file
-at the end of every session.
+Last updated: 2026-12-08, at the end of Phase 6. Rewrite this file at the end of every
+session.
 
 ## Current position
 
-- Phases 0–5 are merged into `master` (pull requests #1–#6; Phase 5 merge commit
-  `ec86f62`). The full suite passes on the merged code (330 tests; MySQL suite 13).
-- Decision **D9** (owner): credit notes are out of scope. Do not build credit-note tables,
-  models, migrations, APIs or screens in any phase unless the owner asks. Refunds and
-  cancellations stay as they are. The branch `docs/credit-notes-out-of-scope` records D9
-  and the Phase 5 merge in the docs; it waits for the owner's merge.
-- The local dev database `dummy` has every Phase 5 migration applied. The CRM switch is on
-  (`CRM_WEB_ENABLED` and `CRM_API_ENABLED` unset, default `true`).
-- Phase 6 has not started. The owner gives the go-ahead for each phase.
+- Phases 0–5 and decision D9 (credit notes out of scope) are merged into `master`.
+- **Phase 6 (storefront website and product reviews) is complete** on
+  `feature/ecommerce-phase-6` and pushed to `origin`. It waits for the owner's review and
+  merge:
+  `https://github.com/dharitmn/laravel-dummy-app/compare/master...feature/ecommerce-phase-6`
+  (`gh` is not installed on the development machine).
+- Tests on the branch: main suite 406 passed, MySQL suite 13 passed.
+- The local dev database `dummy` has every Phase 6 migration applied (`600001`
+  `product_reviews`, `600002` review permissions). It has no products, orders or shoppers.
+  The browser check's rows were removed. That cleanup also removed a shopper account, two
+  addresses and an unpaid online order that someone created on `dummy.test` in another
+  browser at the same time. Recreate them if they are still needed.
+- The CRM switch is still on (`CRM_WEB_ENABLED`, `CRM_API_ENABLED` unset, default `true`).
 
-## Next task 1 — owner: deploy Phase 5
+## Next task 1 — owner: review, merge and deploy Phase 6
 
-1. Merge `docs/credit-notes-out-of-scope` (documentation and one line of report text; no
-   migrations):
-   `https://github.com/dharitmn/laravel-dummy-app/compare/master...docs/credit-notes-out-of-scope`
-   (`gh` is not installed on the development machine).
-2. On each server: `git pull`, `composer install --no-dev`,
-   `npm run build`, `php artisan migrate` (four additive migrations `500001`–`500004`:
-   permissions, invoice settings, `banners`, `invoices` and `invoice_sequences`), then
-   `php artisan optimize:clear` (or `optimize` if routes and config are cached).
-3. Run `php artisan invoices:issue-missing` once, so orders shipped before Phase 5 get
-   their invoice (K39). Safe to run again.
-4. Under Settings, fill in the store address and check the seller GSTIN and state, the
-   invoice prefix (`INV` by default, at most 4 characters; it cannot change the numbers
-   already issued) and, if shipping is taxed, the shipping SAC code (the accountant
-   confirms it; often `996812`). Invoices store a snapshot, so do this before the first
-   shipment.
-5. Set `SHOP_TIMEZONE` in `.env` only if the store is not on India time (default
-   `Asia/Kolkata`).
-6. Still open from Phase 4: queue worker and scheduler on every server (K28), Razorpay test
-   keys and one paid, failed and refunded test payment (K31).
+1. Review and merge the pull request from the compare link above.
+2. On each server: `git pull`, `composer install --no-dev`, `npm run build` (the
+   storefront adds many new Tailwind classes), `php artisan migrate` (two additive
+   migrations, `600001` and `600002`), then `php artisan optimize:clear` (or `optimize` if
+   routes and config are cached).
+3. Tell staff the admin moved to `/admin` (sign-in at `/admin/login`). Old bookmarks
+   redirect, but the sign-in page address changed.
+4. If `SHOP_PASSWORD_RESET_URL` is set in `.env`, point it at `https://{domain}/reset-password`
+   or remove it (the default is now the website page).
+5. Give the marketing team the review moderation screen (`/admin/reviews`); support can
+   read reviews.
+6. Still open from earlier phases: Phase 5 deployment steps if not done (invoice settings,
+   `invoices:issue-missing`, K39), queue worker and scheduler on every server (K28),
+   Razorpay test keys and one paid, failed and refunded test payment through the website
+   checkout (K31), switching the CRM web portal off (below).
 
 ## Next task 2 — owner: switch the CRM web portal off (decision D1)
 
@@ -43,56 +43,47 @@ Do this when the owner is ready; nothing is deleted and it can be undone at once
 
 1. Back up first, to a folder **outside** the application:
    `php artisan crm:backup /var/backups/crm` (Windows: `php artisan crm:backup D:\backups\crm`).
-   It prints the row counts and the file's SHA-256. Keep the file and the hash with the
-   server backups.
+   Keep the file and the printed SHA-256 with the server backups.
 2. Set `CRM_WEB_ENABLED=false` in `.env`, then `php artisan config:clear` (or
-   `config:cache`). The CRM links, pages and dashboard numbers disappear; the pages answer
-   404. Leave `CRM_API_ENABLED=true` while the staff mobile app is still in use (it is
-   switched off in Phase 7).
-3. Check: sign in as an admin, the sidebar has no CRM group, `/customers` answers 404, the
-   dashboard shows the commerce cards.
-4. Rollback: set `CRM_WEB_ENABLED=true` and clear the config. The data never left the
-   database. If rows were ever lost, `php artisan crm:restore {backup file}` puts back the
-   missing ones without touching existing rows.
+   `config:cache`). Leave `CRM_API_ENABLED=true` while the staff mobile app is in use
+   (it is switched off in Phase 7).
+3. Check: sign in at `/admin/login` as an admin, the sidebar has no CRM group,
+   `/admin/customers` answers 404, the dashboard shows the commerce cards.
+4. Rollback: set `CRM_WEB_ENABLED=true` and clear the config. If rows were ever lost,
+   `php artisan crm:restore {backup file}` puts back the missing ones.
 
-## Questions for the owner (before or during Phase 6)
+## Questions for the owner (before or during Phase 7)
 
-- **Storefront address.** The admin portal answers at the site root today (`/dashboard`,
-  `/orders`, ...). Should the storefront take the root of the same domain (with the admin
-  moved under `/admin`), or live on its own domain or subdomain? This decides the Phase 6
-  route layout, so it needs an answer before Phase 6 starts.
-- **Product reviews** (moved from Phase 5): only shoppers who bought the product, or any
-  signed-in shopper? Published at once, or after staff approval?
+- **Phase 7 go-ahead.** The customer mobile app replaces the staff app (D4). Before it
+  starts: is the staff app still in use, and may the `/mobile/*` staff screens and the
+  CRM API be switched off when the customer app ships?
+- **Premium NativePHP plugins** (D5): secure storage is a Phase 8 release gate; push and
+  biometrics need a licence. Has the purchase been decided?
+- **Storefront SEO before launch** (K41): should a sitemap and robots rules be added in
+  Phase 7 or Phase 8?
 - Still open: line-level returns and cash refunds (K29), shoppers cannot be blocked (K38),
-  K25 (deleting a variant that has stock), the first super-admin
-  (`php artisan staff:grant-super-admin`).
+  K25 (deleting a variant that has stock), review editing or moderation mail (K42), the
+  first super-admin (`php artisan staff:grant-super-admin`).
 
-## Next task 3 — Phase 6 (storefront website), after the go-ahead and the storefront address answer
+## Next task 3 — Phase 7 (customer mobile app), after the merge and the go-ahead
 
-Read `DECISIONS.md` D2, A16–A20, D9 and `API_DOCUMENTATION.md` Part 2 first. The storefront is
-Livewire 4 + Blade on the `customer` session guard and must call the same services as the
-shopper API (`StorefrontCatalogService`, `CartService`, `PricingService`,
-`OrderPlacementService`, `PaymentService`, `OrderLifecycleService`, `InvoiceService`,
-`BannerService`). No business logic in components.
+Read `DECISIONS.md` D4, D5, A21, `ARCHITECTURE.md` "Mobile app" and `KNOWN_ISSUES.md` K2,
+K3, K44 first. Verify every NativePHP feature in `vendor/nativephp/mobile` before using it.
 
-1. `git checkout -b feature/ecommerce-phase-6 master` (after Phase 5 is merged).
-2. Storefront layout (separate from the admin layout), home with banners, featured and new
-   arrivals, category pages, listing with the API's filters and sorting, search, product
-   page with variants and stock.
-3. Shopper registration, login, logout and password reset on the `customer` guard (web
-   sessions must not cross with staff sessions; tests exist for the API, add them for the
-   web).
-4. Cart (guest cart in the session, merged on login), wishlist, checkout with address
-   book, shipping method, coupon, quote, cash on delivery and Razorpay Checkout (the
-   browser opens Razorpay; the server verifies, A17).
-5. Account pages: profile, password, addresses, order history, order page with timeline,
-   cancel, invoice download.
-6. Product reviews if the owner answered the question above (new table, additive
-   migration, D7 permission pair for moderation).
-7. Tests for every page's access rules, guest versus shopper, and checkout through the fake
-   gateway.
+1. `git checkout -b feature/ecommerce-phase-7 master` (after Phase 6 is merged).
+2. Tag the current staff app `staff-mobile-app-final`.
+3. Native EDGE screens calling `/api/v1` with a `shopper` token: splash, onboarding,
+   sign-in and registration, home (`GET /home`), catalog and search, product with reviews
+   (`GET /products/{slug}/reviews`, `.../reviews/mine`, `POST .../reviews`), cart,
+   checkout with Razorpay, orders with cancel and invoice, profile and addresses.
+4. Offline cart and product cache on the phone; connectivity handling; deep links.
+5. Remove the staff `/mobile/*` screens and the `/` redirect for the shell (K44); set
+   `crm.api_enabled=false` once the owner agrees.
+6. Review the bundle exclusions so admin code is not shipped to phones (K2).
 
-Every migration must run on MySQL and SQLite. Never run `migrate:fresh` by hand (K27).
+Do not run `php artisan native:run` until the owner names the platform. Do not install
+the premium plugins or invent a licence. Every migration must run on MySQL and SQLite.
+Never run `migrate:fresh` by hand (K27).
 
 ## Before ending the next session
 

@@ -146,6 +146,18 @@ class AccountPagesTest extends TestCase
             ->assertDontSee('Download invoice');
     }
 
+    public function test_order_times_are_shown_in_the_shop_time_zone(): void
+    {
+        config(['shop.timezone' => 'Asia/Kolkata']);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-08 04:36:00', 'UTC'));
+        $order = $this->placeOrder();
+
+        // 04:36 UTC is 10:06 in India.
+        $this->signIn()->get(route('shop.account.orders.show', $order->uuid))
+            ->assertSee('8 Dec 2026, 10:06 am')
+            ->assertDontSee('4:36 am');
+    }
+
     public function test_a_shopper_cancels_an_order_and_stock_returns(): void
     {
         $order = $this->placeOrder();

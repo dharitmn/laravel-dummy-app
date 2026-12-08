@@ -52,7 +52,7 @@
 
                 <div>
                     <label for="sort" class="block text-sm font-medium text-gray-700">Sort by</label>
-                    <select id="sort" name="sort" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                    <select id="sort" name="sort" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
                         @foreach ($sorts as $value => $label)
                             <option value="{{ $value }}" @selected(($filters['sort'] ?? 'newest') === $value)>{{ $label }}</option>
                         @endforeach
@@ -62,7 +62,7 @@
                 @if ($brands->isNotEmpty())
                     <div>
                         <label for="brand" class="block text-sm font-medium text-gray-700">Brand</label>
-                        <select id="brand" name="brand" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                        <select id="brand" name="brand" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
                             <option value="">All brands</option>
                             @foreach ($brands as $brand)
                                 <option value="{{ $brand->slug }}" @selected(($filters['brand'] ?? null) === $brand->slug)>{{ $brand->name }}</option>
@@ -75,10 +75,10 @@
                     <legend class="block text-sm font-medium text-gray-700">Price (₹)</legend>
                     <div class="mt-1 flex items-center gap-2">
                         <label for="min_price" class="sr-only">Minimum price</label>
-                        <input id="min_price" name="min_price" type="number" min="0" step="1" inputmode="numeric" placeholder="Min" value="{{ $filters['min_price'] ?? '' }}" class="block w-full rounded-md border-gray-300 text-sm">
+                        <input id="min_price" name="min_price" type="number" min="0" step="1" inputmode="numeric" placeholder="Min" value="{{ $filters['min_price'] ?? '' }}" class="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
                         <span class="text-gray-400">to</span>
                         <label for="max_price" class="sr-only">Maximum price</label>
-                        <input id="max_price" name="max_price" type="number" min="0" step="1" inputmode="numeric" placeholder="Max" value="{{ $filters['max_price'] ?? '' }}" class="block w-full rounded-md border-gray-300 text-sm">
+                        <input id="max_price" name="max_price" type="number" min="0" step="1" inputmode="numeric" placeholder="Max" value="{{ $filters['max_price'] ?? '' }}" class="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
                     </div>
                 </fieldset>
 

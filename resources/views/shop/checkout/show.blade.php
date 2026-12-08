@@ -46,7 +46,7 @@
                             @if ($addresses->count() > 1)
                                 <div class="pt-2">
                                     <label for="billing" class="block text-sm font-medium text-gray-700">Billing address</label>
-                                    <select id="billing" name="billing" onchange="this.form.submit()" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                                    <select id="billing" name="billing" onchange="this.form.submit()" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
                                         <option value="">Same as delivery address</option>
                                         @foreach ($addresses as $option)
                                             <option value="{{ $option->uuid }}" @selected($billing?->is($option))>{{ $option->recipient_name }}, {{ $option->city }}</option>
@@ -102,7 +102,7 @@
                                 @endforeach
                                 <label for="coupon" class="block text-sm font-medium text-gray-700">Coupon code</label>
                                 <div class="mt-1 flex gap-2">
-                                    <input id="coupon" name="coupon" type="text" maxlength="40" value="{{ $couponInput }}" autocomplete="off" class="block w-48 rounded-md border-gray-300 text-sm uppercase">
+                                    <input id="coupon" name="coupon" type="text" maxlength="40" value="{{ $couponInput }}" autocomplete="off" class="block w-48 rounded-md border border-gray-300 px-3 py-2 text-sm uppercase">
                                     <button type="submit" class="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Apply</button>
                                     @if ($coupon)
                                         <a href="{{ route('shop.checkout', $params(['coupon' => null])) }}" class="px-2 py-2 text-sm text-gray-600 hover:text-gray-900">Remove</a>

@@ -35,6 +35,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CRM retirement switches `CRM_WEB_ENABLED` and `CRM_API_ENABLED`, with `php artisan crm:backup` and `crm:restore`.
 - Store settings for the invoice: store address, invoice number prefix and the SAC code for shipping; `SHOP_TIMEZONE` for dates on pages, invoices and reports.
 - Permissions for shoppers, coupons, banners and reports; coupons and banners given to the marketing role, shoppers to order-manager and support.
+- Customer storefront website at the site root: home with banners, categories, featured and new products; product listing with search, filters and sorting; category pages; product pages with option picker, SEO tags and structured data.
+- Shopper sign-in, registration and password reset on the website (`/login`, `/register`, `/forgot-password`), separate from staff sign-in.
+- Website cart (guest carts join the account on sign-in), wishlist, checkout with address book, delivery method, coupon and GST breakdown, cash on delivery and Razorpay online payment.
+- Customer account pages: profile, password, addresses, order history, order tracking, cancellation and invoice download.
+- Product reviews from customers who received the product, published after staff approval; star ratings on product pages and cards; review endpoints in the customer API; review moderation under `/admin/reviews` for the marketing role (support can read).
 
 ### Changed
 - Upgraded to NativePHP Mobile 4.6.1 with PHP `^8.4`; the app boots in WebView mode at `/mobile/dashboard`.
@@ -45,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The admin sidebar is grouped into Catalog, Inventory, Sales, Marketing, CRM and System sections.
 - A coupon that has been used on an order can no longer be deleted; deactivate it instead.
 - Role permissions are only ever added by updates; changes made in the roles screen are kept.
+- The admin portal moved under `/admin` (sign-in at `/admin/login`); old admin addresses redirect permanently. Catalog screens are now `/admin/products`, `/admin/categories`, ... without `catalog/`.
+- Shopper password-reset emails link to the website's `/reset-password` page by default.
 
 ### Fixed
 - Mobile app called `127.0.0.1` for the API because the shell overrides `APP_URL`; `MOBILE_API_BASE_URL` is used again.

@@ -2,16 +2,16 @@
 
 Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blocked.
 Only tick an item when the code exists, tests pass and the docs describe it.
-Decision references (D1–D9, A1–A20) point to `DECISIONS.md`.
+Decision references (D1–D11, A1–A21) point to `DECISIONS.md`.
 
-Last updated: 2026-12-07 (Phase 5 merged through pull request #6; credit notes removed
-from scope by decision D9; Phase 6 waits for the owner's go-ahead).
+Last updated: 2026-12-08 (Phase 6 complete on `feature/ecommerce-phase-6`, awaiting the
+owner's review and merge; Phase 5 and decision D9 are merged).
 
 ## Test suites
 
-| Suite | Command | Status 2026-12-07 |
+| Suite | Command | Status 2026-12-08 |
 | --- | --- | --- |
-| Main (SQLite in memory) | `php artisan test` | 330 passed (Phase 5 branch) |
+| Main (SQLite in memory) | `php artisan test` | 406 passed (Phase 6 branch) |
 | MySQL (database `dummy_testing`) | `composer test-mysql` | 13 passed |
 
 ## Existing functionality (pre-transformation, working)
@@ -256,12 +256,54 @@ Out of scope (decision D9, owner): credit notes. They are not on the roadmap for
 and are not built unless the owner asks. Refunds, cancellations and their payment and
 refund records stay as built in Phase 4.
 
-## Phase 6 — Storefront website
+## Phase 6 — Storefront website  `[x] complete 2026-12-08, awaiting merge`
 
-- [ ] Storefront layout, home, categories, listing, search and filters, product page
-- [ ] Shopper registration and login on the `customer` guard
-- [ ] Cart, wishlist, checkout with Razorpay and cash on delivery, account dashboard,
-      order history and tracking
+Branch: `feature/ecommerce-phase-6`, from `master` after the Phase 5 merge. Owner decisions
+D10 (storefront at the root, admin under `/admin`) and D11 (reviews); A21 (review rules).
+Every page calls the same services and resources as the shopper API (`API_DOCUMENTATION.md`
+Part 3).
+
+- [x] 6.0 Decisions D10 and D11 recorded (`19c2ea9`)
+- [x] 6.1 Admin portal under `/admin` (`ac5f8c4`): module `routes/web.php` mounted under
+      `/admin` with route names unchanged; catalog screens without `catalog/`; `/admin`
+      entry; 301 redirects from old admin bookmarks; signed invoice link moved to
+      `shop.invoices.signed`; `AdminRoutesTest` checks `auth:web` on every admin route
+- [x] 6.2 Storefront layout and shopper sign-in on guard `customer` (`48eeb13`): `/login`,
+      `/register`, `/forgot-password`, `/reset-password`, `/logout`; `ShopperAuthService`
+      shared with the API; `StorefrontCart` (guest cart in the session, merged on sign-in);
+      signing out of the shop keeps a staff session
+- [x] 6.3 Catalog pages (`ba1be9d`): home (banners, categories, featured, new arrivals),
+      `/products` with search, filters, sorting and paging, `/categories/{slug}`,
+      `/products/{slug}` with variant picker, canonical link, Open Graph and schema.org
+      Product JSON-LD; header category menu
+- [x] 6.4 Cart and wishlist pages (`5654130`): `/cart` with quantity, remove and problem
+      messages; add to cart from the product page; `/wishlist`
+- [x] 6.5 Checkout (`7ed1fc5`): address choice or new address, billing address, delivery
+      method, coupon, payment method, server quote with GST split; idempotent place order;
+      cash on delivery confirmation; online payment page with Razorpay Checkout and
+      server-side verification
+- [x] 6.6 Account pages (`969599b`): overview, profile, password change, address book,
+      order history, order page with timeline, cancel (refund if paid), invoice download
+- [x] 6.7 Product reviews (`4511a1a`, D11, A21): `product_reviews` table, one review per
+      delivered product, staff approval, product page section and form, rating on product
+      cards and in the API (`rating`), schema.org `aggregateRating`, customer API (list,
+      eligibility, submit), admin moderation at `/admin/reviews`, `reviews.view` and
+      `reviews.moderate` granted additively (migration `600002`)
+- [x] 6.8 Documentation (architecture, API Part 3, schema, decisions, known issues K41–K44,
+      README), full suite 406 passed, MySQL suite 13 passed
+- [x] 6.8 Dev database migrated (`600001`, `600002`) and the flow checked in the browser on
+      `dummy.test`: register, add to cart, checkout with an inter-state address (IGST), cash
+      on delivery, admin ships and delivers, review form appears only after delivery,
+      review waits for approval, admin approves and rejects with a note, rating on cards,
+      API and JSON-LD, invoice download. Fixed on the way: storefront text fields had no
+      visible border, and account and payment pages showed UTC times instead of
+      `shop.timezone` (test added); new `SessionCoexistenceTest` (staff sign-in keeps the
+      shopper signed in). Every row the check added was removed afterwards
+- [ ] Owner review and merge into `master`
+
+Not built in Phase 6: a sitemap and robots rules (K41); review editing, photos and
+moderation mail (K42); Livewire-driven partial page updates (K43, pages are full-page
+forms); the app's native screens (Phase 7).
 
 ## Phase 7 — Customer mobile app
 

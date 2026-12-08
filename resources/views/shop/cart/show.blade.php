@@ -59,7 +59,7 @@
                                             <div>
                                                 <label for="qty-{{ $line['variant_id'] }}" class="block text-xs text-gray-500">Quantity</label>
                                                 <input id="qty-{{ $line['variant_id'] }}" name="quantity" type="number" min="0" max="{{ $line['max_quantity'] }}" value="{{ min($line['quantity'], $line['max_quantity']) }}"
-                                                    class="mt-1 block w-20 rounded-md border-gray-300 text-sm">
+                                                    class="mt-1 block w-20 rounded-md border border-gray-300 px-3 py-2 text-sm">
                                             </div>
                                             <button type="submit" class="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Update</button>
                                         </form>

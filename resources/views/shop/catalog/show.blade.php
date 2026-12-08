@@ -111,7 +111,7 @@
                 @if (count($variants) > 1)
                     <div class="mt-6">
                         <label for="variant" class="block text-sm font-medium text-gray-700">Choose an option</label>
-                        <select id="variant" x-model="selected" x-on:change="pick()" class="mt-1 block w-full max-w-sm rounded-md border-gray-300 text-sm">
+                        <select id="variant" x-model="selected" x-on:change="pick()" class="mt-1 block w-full max-w-sm rounded-md border border-gray-300 px-3 py-2 text-sm">
                             @foreach ($variants as $variant)
                                 <option value="{{ $variant['id'] }}" @selected($variant['id'] === $first['id'])>
                                     {{ $variant['label'] }}{{ $variant['in_stock'] ? '' : ' (out of stock)' }}
@@ -131,7 +131,7 @@
                         <div>
                             <label for="quantity" class="block text-sm font-medium text-gray-700">Quantity</label>
                             <input id="quantity" name="quantity" type="number" min="1" value="1" :max="Math.max(1, variant.max_quantity)"
-                                class="mt-1 block w-20 rounded-md border-gray-300 text-sm">
+                                class="mt-1 block w-20 rounded-md border border-gray-300 px-3 py-2 text-sm">
                         </div>
                         <button type="submit" :disabled="! variant.in_stock"
                             class="rounded-md bg-indigo-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50">

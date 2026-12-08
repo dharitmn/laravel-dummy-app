@@ -74,12 +74,12 @@
                     </fieldset>
                     <div>
                         <label for="review-title" class="block text-sm font-medium text-gray-700">Title (optional)</label>
-                        <input id="review-title" name="title" type="text" maxlength="120" value="{{ old('title') }}" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
+                        <input id="review-title" name="title" type="text" maxlength="120" value="{{ old('title') }}" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
                         @error('title')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                     </div>
                     <div>
                         <label for="review-body" class="block text-sm font-medium text-gray-700">Review (optional)</label>
-                        <textarea id="review-body" name="body" rows="4" maxlength="2000" class="mt-1 block w-full rounded-md border-gray-300 text-sm">{{ old('body') }}</textarea>
+                        <textarea id="review-body" name="body" rows="4" maxlength="2000" class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm">{{ old('body') }}</textarea>
                         @error('body')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                     </div>
                     <p class="text-xs text-gray-500">Reviews are checked before they are published.</p>

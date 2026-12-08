@@ -16,7 +16,7 @@
         <p class="mt-2 text-3xl font-semibold">₹{{ number_format($intent['amount'] / 100, 2) }}</p>
         @if ($intent['pay_by'])
             <p class="mt-2 text-sm text-gray-600">
-                Your items are held until {{ \Illuminate\Support\Carbon::parse($intent['pay_by'])->timezone(config('app.timezone'))->format('j M Y, g:i a') }}.
+                Your items are held until {{ \Illuminate\Support\Carbon::parse($intent['pay_by'])->timezone(config('shop.timezone'))->format('j M Y, g:i a') }}.
                 If you don't pay by then, the order is cancelled.
             </p>
         @endif

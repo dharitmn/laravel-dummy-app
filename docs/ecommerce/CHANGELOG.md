@@ -4,6 +4,54 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-08 — Phase 6: storefront website and product reviews (branch `feature/ecommerce-phase-6`)
+
+Commits: `19c2ea9` (6.0 decisions D10, D11), `ac5f8c4` (6.1 admin under `/admin`),
+`48eeb13` (6.2 layout and shopper sign-in), `ba1be9d` (6.3 catalog pages), `5654130` (6.4
+cart and wishlist), `7ed1fc5` (6.5 checkout and payment), `969599b` (6.6 account pages),
+`4511a1a` (6.7 reviews) and the 6.8 documentation commit.
+
+- **Routing (D10).** Module `routes/web.php` files are mounted under `/admin` (route names
+  unchanged); new `routes/storefront.php` files at the root with names `shop.*`. Old admin
+  URLs answer 301. Catalog admin screens dropped `catalog/` from their paths.
+- **Shopper sign-in** on guard `customer` with its own pages; `ShopperAuthService` now
+  holds registration, credentials, password reset, profile and password change for the API
+  and the website. Signing out of the shop keeps a staff session.
+- **Catalog, cart, wishlist, checkout, payment and account pages**, each calling the API's
+  services and resources. Logic that sat in API controllers was moved into shared code first:
+  `ProductFilterRequest::filterRules()`, `CartService::variant()`, `WishlistItemResource`,
+  `PricingService::shippingOptions()`, `PaymentService::outcomeMessage()`,
+  `OrderLifecycleService::cancelledMessage()`, `InvoiceResource::downloadUrl()`,
+  `UpdateProfileRequest`, `ChangePasswordRequest`.
+- **Checkout safety.** The place-order form carries a server-issued idempotency key; totals
+  from the browser are ignored; online payments are confirmed only by
+  `PaymentService::verify()` or the webhook (A17).
+- **Reviews (D11, A21).** New table `product_reviews` (migration `600001`), permissions
+  `reviews.view` and `reviews.moderate` (migration `600002`, marketing both, support view).
+  Review section on product pages, rating on cards and in `ProductSummaryResource`,
+  customer API (`GET /products/{slug}/reviews`, `GET .../reviews/mine`,
+  `POST .../reviews`), admin moderation at `/admin/reviews`.
+- **SEO.** Canonical links, meta descriptions, Open Graph tags, schema.org Product JSON-LD
+  with offers and `aggregateRating`; filtered listings are `noindex`. No sitemap yet (K41).
+- **Tests.** New: `AdminRoutesTest`, `ShopperWebAuthTest`, `CatalogPagesTest`,
+  `CartAndWishlistPagesTest`, `CheckoutPagesTest`, `AccountPagesTest`, `ProductReviewTest`,
+  `SessionCoexistenceTest`. Main suite 406 passed (330 at the start of the phase); MySQL
+  suite 13 passed.
+- **Browser check (6.8)** on `dummy.test` after migrating the dev database: the whole
+  shopper flow from registration to an approved review, and admin shipping, delivery and
+  moderation. Two fixes came out of it: storefront text fields got a visible border and
+  padding (no Tailwind forms plugin is installed), and the account, order and payment pages
+  now show times in `shop.timezone` instead of UTC. The test rows were removed afterwards.
+  The cleanup also removed a shopper account, two addresses and an unpaid online order that
+  someone created on `dummy.test` in another browser during the check (they used the
+  smoke-test product); recreate them if they are still needed.
+- **Docs.** ARCHITECTURE (route files, storefront flow, layout), API_DOCUMENTATION (reviews,
+  `rating`, Part 3 website routes), DATABASE_SCHEMA (`product_reviews`, grants), DECISIONS
+  (A21), KNOWN_ISSUES (K41–K44), IMPLEMENTATION_STATUS, NEXT_STEPS, README, root CHANGELOG.
+
+Not built in Phase 6: sitemap and robots rules (K41); review editing, photos and moderation
+mail (K42); Livewire partial updates on storefront pages (K43).
+
 ## 2026-12-07 — Credit notes removed from scope (branch `docs/credit-notes-out-of-scope`)
 
 - Phase 5 merged into `master` through pull request #6 (merge commit `ec86f62`); the full

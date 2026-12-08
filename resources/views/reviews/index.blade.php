@@ -13,7 +13,7 @@
             <input type="hidden" name="status" value="{{ $current }}">
             <label for="q" class="sr-only">Search by product</label>
             <input id="q" name="q" type="search" value="{{ $search }}" placeholder="Search by product"
-                class="block w-56 rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                class="block w-56 rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
             <x-button type="submit">Search</x-button>
         </form>
     </div>
@@ -65,7 +65,7 @@
                             @csrf
                             <label for="note-{{ $review->uuid }}" class="sr-only">Internal note</label>
                             <input id="note-{{ $review->uuid }}" name="note" type="text" maxlength="255" placeholder="Internal note (optional)"
-                                class="block w-64 rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                                class="block w-64 rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                             @if ($review->status->value !== 'approved')
                                 <button type="submit" formaction="{{ route('reviews.approve', $review) }}" class="rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-500">Approve</button>
                             @endif

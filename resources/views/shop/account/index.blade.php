@@ -17,7 +17,7 @@
                     <li>
                         <a href="{{ route('shop.account.orders.show', $order->uuid) }}" class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm hover:bg-gray-50">
                             <span class="font-medium">{{ $order->number }}</span>
-                            <span class="text-gray-500">{{ $order->placed_at->timezone(config('app.timezone'))->format('j M Y') }}</span>
+                            <span class="text-gray-500">{{ $order->placed_at->timezone(config('shop.timezone'))->format('j M Y') }}</span>
                             <x-shop-order-status :status="$order->status->value" :label="$order->status->label()" />
                             <span class="font-medium">₹{{ number_format((float) $order->grand_total, 2) }}</span>
                         </a>

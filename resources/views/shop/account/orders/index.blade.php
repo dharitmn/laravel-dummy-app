@@ -19,7 +19,7 @@
                     @foreach ($orders as $order)
                         <tr>
                             <td class="px-4 py-3"><a href="{{ route('shop.account.orders.show', $order->uuid) }}" class="font-medium text-indigo-600 hover:text-indigo-500">{{ $order->number }}</a></td>
-                            <td class="px-4 py-3 text-gray-600">{{ $order->placed_at->timezone(config('app.timezone'))->format('j M Y') }}</td>
+                            <td class="px-4 py-3 text-gray-600">{{ $order->placed_at->timezone(config('shop.timezone'))->format('j M Y') }}</td>
                             <td class="px-4 py-3 text-gray-600">{{ $order->items_count }}</td>
                             <td class="px-4 py-3"><x-shop-order-status :status="$order->status->value" :label="$order->status->label()" /></td>
                             <td class="px-4 py-3 text-right font-medium">₹{{ number_format((float) $order->grand_total, 2) }}</td>
