@@ -5,13 +5,11 @@ session.
 
 ## Current position
 
-- Phases 0–5 and decision D9 (credit notes out of scope) are merged into `master`.
-- **Phase 6 (storefront website and product reviews) is complete** on
-  `feature/ecommerce-phase-6` and pushed to `origin`. It waits for the owner's review and
-  merge:
-  `https://github.com/dharitmn/laravel-dummy-app/compare/master...feature/ecommerce-phase-6`
-  (`gh` is not installed on the development machine).
-- Tests on the branch: main suite 406 passed, MySQL suite 13 passed.
+- Phases 0–6 and decision D9 (credit notes out of scope) are merged into `master`.
+- **Phase 6 (storefront website and product reviews) is merged** into `master` through
+  pull request #7 (merge commit `d576216`). Main suite 406 passed on the merged `master`;
+  MySQL suite 13 passed on the branch.
+- `gh` is not installed on the development machine: give the owner compare links.
 - The local dev database `dummy` has every Phase 6 migration applied (`600001`
   `product_reviews`, `600002` review permissions). It has no products, orders or shoppers.
   The browser check's rows were removed. That cleanup also removed a shopper account, two
@@ -19,9 +17,9 @@ session.
   browser at the same time. Recreate them if they are still needed.
 - The CRM switch is still on (`CRM_WEB_ENABLED`, `CRM_API_ENABLED` unset, default `true`).
 
-## Next task 1 — owner: review, merge and deploy Phase 6
+## Next task 1 — owner: deploy Phase 6
 
-1. Review and merge the pull request from the compare link above.
+1. Merge `docs/phase-6-merged` (documentation only) if not done yet.
 2. On each server: `git pull`, `composer install --no-dev`, `npm run build` (the
    storefront adds many new Tailwind classes), `php artisan migrate` (two additive
    migrations, `600001` and `600002`), then `php artisan optimize:clear` (or `optimize` if
@@ -70,7 +68,7 @@ Do this when the owner is ready; nothing is deleted and it can be undone at once
 Read `DECISIONS.md` D4, D5, A21, `ARCHITECTURE.md` "Mobile app" and `KNOWN_ISSUES.md` K2,
 K3, K44 first. Verify every NativePHP feature in `vendor/nativephp/mobile` before using it.
 
-1. `git checkout -b feature/ecommerce-phase-7 master` (after Phase 6 is merged).
+1. `git checkout -b feature/ecommerce-phase-7 master`.
 2. Tag the current staff app `staff-mobile-app-final`.
 3. Native EDGE screens calling `/api/v1` with a `shopper` token: splash, onboarding,
    sign-in and registration, home (`GET /home`), catalog and search, product with reviews

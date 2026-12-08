@@ -4,14 +4,14 @@ Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blo
 Only tick an item when the code exists, tests pass and the docs describe it.
 Decision references (D1–D11, A1–A21) point to `DECISIONS.md`.
 
-Last updated: 2026-12-08 (Phase 6 complete on `feature/ecommerce-phase-6`, awaiting the
-owner's review and merge; Phase 5 and decision D9 are merged).
+Last updated: 2026-12-08 (Phase 6 merged through pull request #7; Phase 7 waits for the
+owner's go-ahead).
 
 ## Test suites
 
 | Suite | Command | Status 2026-12-08 |
 | --- | --- | --- |
-| Main (SQLite in memory) | `php artisan test` | 406 passed (Phase 6 branch) |
+| Main (SQLite in memory) | `php artisan test` | 406 passed (merged `master`) |
 | MySQL (database `dummy_testing`) | `composer test-mysql` | 13 passed |
 
 ## Existing functionality (pre-transformation, working)
@@ -256,7 +256,7 @@ Out of scope (decision D9, owner): credit notes. They are not on the roadmap for
 and are not built unless the owner asks. Refunds, cancellations and their payment and
 refund records stay as built in Phase 4.
 
-## Phase 6 — Storefront website  `[x] complete 2026-12-08, awaiting merge`
+## Phase 6 — Storefront website  `[x] complete and merged 2026-12-08`
 
 Branch: `feature/ecommerce-phase-6`, from `master` after the Phase 5 merge. Owner decisions
 D10 (storefront at the root, admin under `/admin`) and D11 (reviews); A21 (review rules).
@@ -299,7 +299,8 @@ Part 3).
       visible border, and account and payment pages showed UTC times instead of
       `shop.timezone` (test added); new `SessionCoexistenceTest` (staff sign-in keeps the
       shopper signed in). Every row the check added was removed afterwards
-- [ ] Owner review and merge into `master`
+- [x] Owner review and merge into `master` via pull request #7 (merge commit `d576216`);
+      406 tests pass on the merged `master`
 
 Not built in Phase 6: a sitemap and robots rules (K41); review editing, photos and
 moderation mail (K42); Livewire-driven partial page updates (K43, pages are full-page

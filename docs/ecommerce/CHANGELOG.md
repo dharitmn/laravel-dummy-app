@@ -4,6 +4,13 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-08 — Phase 6 merged (branch `docs/phase-6-merged`)
+
+- Phase 6 merged into `master` through pull request #7 (merge commit `d576216`); the merged
+  `master` is identical to the branch and the full suite passes on it (406 tests).
+- Docs: IMPLEMENTATION_STATUS and NEXT_STEPS record the merge; Phase 7 waits for the
+  owner's go-ahead and the questions in NEXT_STEPS.
+
 ## 2026-12-08 — Phase 6: storefront website and product reviews (branch `feature/ecommerce-phase-6`)
 
 Commits: `19c2ea9` (6.0 decisions D10, D11), `ac5f8c4` (6.1 admin under `/admin`),
