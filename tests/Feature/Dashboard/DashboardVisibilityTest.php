@@ -2,67 +2,46 @@
 
 namespace Tests\Feature\Dashboard;
 
-use App\Modules\Customer\Models\Customer;
-use App\Modules\Project\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\SeedsRolesAndPermissions;
 use Tests\TestCase;
 
 /**
- * The dashboard shows CRM data only to users who may see customers and projects.
- * The commerce roles hold dashboard.view without any CRM permission.
+ * Every staff role with dashboard.view gets a dashboard; each part of it is shown only
+ * to roles that hold the matching permission. The CRM widgets were removed in Phase 7
+ * (decision D12).
  */
 class DashboardVisibilityTest extends TestCase
 {
     use RefreshDatabase, SeedsRolesAndPermissions;
 
-    private Project $project;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        $customer = Customer::factory()->create(['name' => 'Secret Customer Ltd']);
-        $this->project = Project::factory()->create([
-            'customer_id' => $customer->id,
-            'name' => 'Secret Project',
-            'status' => 'in_progress',
-            'due_date' => now()->addDays(3),
-        ]);
-    }
-
-    public function test_a_product_manager_sees_no_crm_data_on_the_web_dashboard(): void
+    public function test_a_product_manager_sees_the_catalog_card_but_no_order_figures(): void
     {
         $this->actingAs($this->productManager())->get('/admin/dashboard')
             ->assertOk()
-            ->assertDontSee('Secret Project')
-            ->assertDontSee('Secret Customer Ltd')
-            ->assertDontSee('Upcoming deadlines')
-            ->assertSee('New product');
+            ->assertSee('New product')
+            ->assertDontSee('Orders today')
+            ->assertDontSee('Recent activity');
     }
 
-    public function test_a_product_manager_gets_no_crm_data_from_the_staff_api(): void
-    {
-        $this->actingAsStaffToken($this->productManager())
-            ->getJson('/api/v1/admin/dashboard')
-            ->assertOk()
-            ->assertJsonPath('data.stats.customers_total', null)
-            ->assertJsonPath('data.stats.projects_total', null)
-            ->assertJsonPath('data.stats.projects_by_status', [])
-            ->assertJsonPath('data.upcoming_deadlines', []);
-    }
-
-    public function test_crm_staff_still_see_their_dashboard(): void
+    public function test_staff_without_commerce_permissions_still_get_a_dashboard(): void
     {
         $this->actingAs($this->staff())->get('/admin/dashboard')
             ->assertOk()
-            ->assertSee('Secret Project')
-            ->assertSee('Upcoming deadlines');
+            ->assertDontSee('Orders today')
+            ->assertDontSee('Upcoming deadlines');
 
         $this->actingAsStaffToken($this->staff())
             ->getJson('/api/v1/admin/dashboard')
-            ->assertJsonPath('data.stats.customers_total', 1)
-            ->assertJsonPath('data.stats.projects_total', 1)
-            ->assertJsonCount(1, 'data.upcoming_deadlines');
+            ->assertOk()
+            ->assertJsonPath('data.stats.commerce', null)
+            ->assertJsonMissingPath('data.upcoming_deadlines');
+    }
+
+    public function test_a_manager_sees_recent_activity(): void
+    {
+        $this->actingAs($this->withRole('manager'))->get('/admin/dashboard')
+            ->assertOk()
+            ->assertSee('Recent activity');
     }
 }

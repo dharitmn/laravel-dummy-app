@@ -2,29 +2,28 @@
 
 Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blocked.
 Only tick an item when the code exists, tests pass and the docs describe it.
-Decision references (D1–D11, A1–A21) point to `DECISIONS.md`.
+Decision references (D1–D13, A1–A21) point to `DECISIONS.md`.
 
-Last updated: 2026-12-08 (Phase 6 complete on `feature/ecommerce-phase-6`, awaiting the
-owner's review and merge; Phase 5 and decision D9 are merged).
+Last updated: 2026-12-08 (Phase 7 on `feature/ecommerce-phase-7`: staff app and CRM code
+retired, D12; customer WebView app built, D13; device check outstanding, K45).
 
 ## Test suites
 
 | Suite | Command | Status 2026-12-08 |
 | --- | --- | --- |
-| Main (SQLite in memory) | `php artisan test` | 406 passed (Phase 6 branch) |
-| MySQL (database `dummy_testing`) | `composer test-mysql` | 13 passed |
+| Main (SQLite in memory) | `php artisan test` | 414 passed (`feature/ecommerce-phase-7`, after 7.3) |
+| MySQL (database `dummy_testing`) | `composer test-mysql` | 13 passed (runs migration `700001` on MySQL) |
 
 ## Existing functionality (pre-transformation, working)
 
 - [x] Staff web login, logout, password reset, email verification
-- [x] Dashboard with CRM statistics, recent activity, upcoming deadlines
-- [x] CRM customers: list, search, status filter, create, edit, soft delete (retirement switch built in Phase 5, D1)
-- [x] CRM projects: list, filters, create, edit, delete, assignee notification (retirement switch built in Phase 5, D1)
+- [x] Dashboard with recent activity (the CRM statistics and deadlines were removed in Phase 7, D12)
+- Retired in Phase 7 (D12, tag `staff-mobile-app-final`): CRM customers and projects (screens, API, permissions; tables and rows kept, `crm:backup` / `crm:restore` still work)
 - [x] Staff users and roles management, permission matrix
 - [x] Notifications (database + mail), header bell
 - [x] Settings (typed key/value)
 - [x] Staff REST API (under `/api/v1/admin`; the legacy `/api/v1` mount was removed in Phase 4.1)
-- [x] Staff mobile app (NativePHP 4.6.1, WebView boot mode), camera avatar (to be replaced, D4)
+- Retired in Phase 7 (D12): the staff mobile app (NativePHP 4.6.1, WebView screens under `/mobile/*`) and its push-token endpoint
 - [x] Laravel Telescope for local development (never registered inside the mobile shell)
 
 ## Phase 0 — Housekeeping and continuity system  `[x] complete 2026-12-07`
@@ -256,7 +255,7 @@ Out of scope (decision D9, owner): credit notes. They are not on the roadmap for
 and are not built unless the owner asks. Refunds, cancellations and their payment and
 refund records stay as built in Phase 4.
 
-## Phase 6 — Storefront website  `[x] complete 2026-12-08, awaiting merge`
+## Phase 6 — Storefront website  `[x] complete and merged 2026-12-08`
 
 Branch: `feature/ecommerce-phase-6`, from `master` after the Phase 5 merge. Owner decisions
 D10 (storefront at the root, admin under `/admin`) and D11 (reviews); A21 (review rules).
@@ -299,7 +298,8 @@ Part 3).
       visible border, and account and payment pages showed UTC times instead of
       `shop.timezone` (test added); new `SessionCoexistenceTest` (staff sign-in keeps the
       shopper signed in). Every row the check added was removed afterwards
-- [ ] Owner review and merge into `master`
+- [x] Owner review and merge into `master` via pull request #7 (merge commit `d576216`);
+      406 tests pass on the merged `master`
 
 Not built in Phase 6: a sitemap and robots rules (K41); review editing, photos and
 moderation mail (K42); Livewire-driven partial page updates (K43, pages are full-page
@@ -307,12 +307,41 @@ forms); the app's native screens (Phase 7).
 
 ## Phase 7 — Customer mobile app
 
-- [ ] Tag `staff-mobile-app-final`; remove staff `/mobile/*` screens; `crm.api_enabled=false` (D1, D4)
-- [ ] Native EDGE screens: splash, onboarding, auth, home, catalog, product, cart,
-      checkout, orders, profile
-- [ ] Offline cart and product cache on device; connectivity handling; deep links
-- [ ] Review bundle exclusions for admin code (K2)
-- [ ] Written evaluation of the secure storage, push and biometrics plugins (D5)
+- [x] 7.0 Audit of the staff app, CRM and NativePHP 4.6.1 core; decisions D12 (approved)
+      and D13 (pending) recorded (2026-12-08)
+- [x] 7.1 Tag `staff-mobile-app-final` (`d576216`, pushed); staff app removed: Mobile module,
+      `/mobile/*` screens and views, mobile layout, parked native home, `mobile.auth`
+      alias, shell redirect from `/` (K44), `POST /api/v1/admin/profile/fcm-token`
+      (2026-12-08)
+- [x] 7.2 CRM retired (D12): Customer and Project modules, CRM Livewire tables and views,
+      sidebar group, dashboard CRM figures (web and staff API), `crm` switch,
+      project notification, factories, demo seeding; permissions deleted by migration
+      `700001`; tables and rows kept; `CrmArchiveService` moved to Shared (2026-12-08)
+- [x] D13 answered by the owner: WebView app; shopper token encrypted in app-private
+      storage as the D5 alternative (2026-12-08)
+- [x] 7.3 Customer app (WebView, D13), module `app/Modules/MobileApp`, screens under `/app`:
+      onboarding, sign-in, registration, password reset, home, categories, listing with
+      search and filters, product with variants and reviews, cart (guest and shopper),
+      wishlist, addresses, checkout (Razorpay and cash on delivery, idempotency key),
+      payment, confirmation, orders with tracking, cancel and invoice, profile and password;
+      bottom tab navigation (2026-12-08)
+- [x] Every screen uses the shopper API through `ShopApi`; no pricing, stock, tax, coupon
+      or payment rule in the app (2026-12-08)
+- [x] Encrypted `TokenStore` (shopper token, guest cart token); 401 signs out (2026-12-08)
+- [x] Offline: last copy of each screen shown with a notice, personal copies encrypted and
+      dropped on sign-out; clear message when the shop cannot be reached (K48) (2026-12-08)
+- [x] Deep links and web addresses inside the app open `/app` screens (`RouteIntoApp`);
+      `.env.example` starts at `/app` and documents `NATIVEPHP_DEEPLINK_HOST` / `PATHS`
+      (2026-12-08)
+- [x] Shopper order API: `shipment` (carrier, tracking) added to the order detail (2026-12-08)
+- [x] Bundle exclusions: build machine's `storage/app/private` and `storage/app/public`
+      (2026-12-08). Admin modules still bundled (K2: needs a device-only module list)
+- [x] Written evaluation of the secure storage, push and biometrics plugins (D5) (2026-12-08)
+- [x] Tests: `tests/Feature/MobileApp` (16 tests against real API answers), bundle
+      exclusion test; browser check of onboarding, home, listing, product and guest cart in
+      a `native:jump`-style server (2026-12-08)
+- [ ] 7.4 Android device check with `php artisan native:run android` (owner's terminal, K45)
+- [ ] Owner review and merge into `master`
 
 ## Phase 8 — Production readiness
 

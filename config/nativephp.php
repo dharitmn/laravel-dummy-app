@@ -258,6 +258,12 @@ return [
         'storage/framework/cache',
         'storage/framework/testing',
         'storage/logs/laravel.log',
+        // The build machine's uploads, CRM backups and its own customer-app preview
+        // credentials (storage/app/private/customer-app.credentials) never ship: the
+        // phone gets images from the server's URLs and keeps its own credentials
+        // (decision D13, KNOWN_ISSUES K2).
+        'storage/app/private',
+        'storage/app/public',
     ],
 
     /*

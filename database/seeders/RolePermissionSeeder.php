@@ -19,13 +19,14 @@ use Spatie\Permission\PermissionRegistrar;
  */
 class RolePermissionSeeder extends Seeder
 {
-    /** Pre-e-commerce resources (CRM portal). */
+    /**
+     * Pre-e-commerce resources. The CRM customers.* and projects.* permissions were
+     * retired with the CRM in Phase 7 (decision D12); a migration deleted them.
+     */
     public const CORE_PERMISSIONS = [
         'dashboard' => ['view'],
         'users' => ['view', 'create', 'update', 'delete'],
         'roles' => ['view', 'create', 'update', 'delete'],
-        'customers' => ['view', 'create', 'update', 'delete'],
-        'projects' => ['view', 'create', 'update', 'delete'],
         'settings' => ['view', 'update'],
         'activity' => ['view'],
     ];
@@ -33,15 +34,9 @@ class RolePermissionSeeder extends Seeder
     public const CORE_ROLE_PERMISSIONS = [
         'manager' => [
             'dashboard.view',
-            'customers.view', 'customers.create', 'customers.update', 'customers.delete',
-            'projects.view', 'projects.create', 'projects.update', 'projects.delete',
             'activity.view',
         ],
-        'staff' => [
-            'dashboard.view',
-            'customers.view',
-            'projects.view', 'projects.update',
-        ],
+        'staff' => ['dashboard.view'],
         'product-manager' => ['dashboard.view'],
         'inventory-manager' => ['dashboard.view'],
         'order-manager' => ['dashboard.view'],

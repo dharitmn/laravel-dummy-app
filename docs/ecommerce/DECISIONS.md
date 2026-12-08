@@ -72,6 +72,9 @@ Claude conversation history or account memory.
 
 ### D1. Retire the CRM, preserve its data — Approved 2026-12-07
 
+> Code retirement superseded by **D12** (2026-12-08): the CRM code is now removed, not
+> switched off. The data rules below (tables and rows kept, backup first) still apply.
+
 **Owner direction:** retire the existing CRM (customers and projects) from the active
 application. Preserve the CRM tables and historical data. Do not delete records. Archive
 the CRM modules safely. Remove CRM navigation only after the migration is verified.
@@ -168,10 +171,24 @@ in a later milestone once licensing is approved.
   on-device Laravel session, which lives in the app's private storage. This is acceptable
   for development and testing only.
 - **Release gate:** Phase 8 cannot publish the app until tokens are held in secure storage
-  (the `nativephp/mobile-secure-storage` plugin or an owner-approved alternative).
+  (the `nativephp/mobile-secure-storage` plugin or an owner-approved alternative). The
+  owner approved the alternative on 2026-12-08 (D13): the token encrypted with the
+  Keystore/Keychain-held `APP_KEY` in app-private storage.
 - Phase 7 includes a written evaluation of the secure storage, Firebase push and biometrics
   plugins (cost, NativePHP v4 compatibility, effort), for the owner's licensing decision.
 - Code that would use these plugins is written so the app still works when they are absent.
+
+**Plugin evaluation (Phase 7.3, 2026-12-08).** Read from `vendor/nativephp/mobile` 4.6.1
+and its bundled documentation index; prices and licence terms are on the NativePHP plugin
+marketplace (`plugins.nativephp.com`) and were not checked here.
+
+| Plugin | What core has | What the plugin would add | Effort to adopt | Recommendation |
+| --- | --- | --- | --- | --- |
+| Secure storage (`nativephp/mobile-secure-storage`) | PHP class `SecureStorage` (`set`, `get`, `read`, `delete`) calling `SecureStorage.*` bridge functions; no Android or iOS code behind them, so calls return false or null | Small values in the Keystore/Keychain directly | Small: swap the file in `TokenStore` for `SecureStorage::set/get`, keep the file as fallback | Not needed for release: D13 approved the encrypted file (key in Keystore/Keychain) as the alternative |
+| Push notifications (Firebase) | PHP class `PushNotifications` (`getToken`, permission check, badge) and the `TokenGenerated` event; no native code | FCM tokens on the phone; needs `google-services.json` / `GoogleService-Info.plist` (never committed) and a server-side sender | Medium: a shopper device-token endpoint and table, sending order-status notifications from the server, a Firebase project | Worth buying when order notifications on the phone are wanted; until then order updates go by email |
+| Biometrics | PHP class `Biometrics::prompt()` and `Biometric\Completed` event; no native code | Fingerprint or face check | Small: a lock screen before showing the account | Optional; buy later if the owner wants an app lock |
+
+None of the three is installed; the app does not call them.
 
 ### D6. One warehouse, GST, flat-rate shipping — Approved 2026-12-07
 
@@ -601,3 +618,89 @@ published only after staff approve it.
   the admin; only `approved` reviews are shown on the storefront, in the API and in the
   product's average rating.
 - Permissions follow D7 (a constant pair and one grant migration).
+
+### D12. Retire the staff mobile app and the CRM code — Approved 2026-12-08 (owner)
+
+**Owner direction (Phase 7 brief):** replace the old staff mobile app with the NativePHP
+customer shopping app: remove the staff mobile screens, `/mobile/*` routes, their
+navigation and UI components and the staff-mobile-only API pieces. Retire the CRM
+Customers and Projects modules: remove their controllers, services, routes, API
+endpoints, permissions and navigation, after auditing shared code. Keep the CRM tables
+and historical records; drop no tables and delete no data. Keep the shared
+authentication, staff management, roles, permissions, settings, notifications and common
+infrastructure, the e-commerce customer API under `/api/v1`, the admin portal and the
+storefront. The owner also approved deleting `app/Livewire/CustomersTable.php` and
+`ProjectsTable.php` (UsersTable and NotificationBell stay) and allowed `native:run` on
+Android.
+
+**Implementation approach:**
+- The Git tag `staff-mobile-app-final` (commit `d576216`, pushed) keeps the last version
+  with the staff app and the CRM modules (D4).
+- Staff app: the Mobile module, `app/Livewire/Mobile`, `resources/views/mobile`, the
+  mobile layout, the parked native home screen, the `mobile.auth` middleware alias, the
+  `/mobile` guest redirect and the shell redirect from `/` (K44) are removed. The staff
+  API endpoint `POST /api/v1/admin/profile/fcm-token` existed only for that app and is
+  removed; the `users.fcm_token` column stays (additive schema rule).
+- CRM: the Customer and Project modules (web, API, policies, services, repositories,
+  requests, resources), the two Livewire tables and their views, the CRM sidebar group,
+  the CRM part of the dashboard (web and staff API), `ProjectAssignedNotification`, the
+  `crm` switch (`config/crm.php`, `EnsureCrmEnabled`), the CRM factories, the local demo
+  seeding and the `User` links to projects are removed.
+- Permissions `customers.*` and `projects.*` are deleted by one migration,
+  `2026_12_08_700001_remove_crm_permissions` (an owner-directed exception to the additive
+  rule D7; role grants of other permissions are untouched; `down()` recreates them with the
+  default grants). The manager role keeps `dashboard.view` and `activity.view`; the staff
+  role keeps `dashboard.view`.
+- The CRM setting `projects.default_priority` is no longer seeded and its group is hidden
+  from the settings screen; the row is kept. The pre-Phase 6 bookmark redirects no longer
+  cover `/customers` and `/projects`.
+- Data: tables `customers` and `projects`, their rows, their `activity_log` rows and any
+  CRM `notifications` rows stay. `crm:backup` and `crm:restore` keep working without the
+  CRM models (query builder), so the data can still be archived or put back. Old
+  activity-log rows keep their class names; the activity feed shows only the class base
+  name, so it does not load the removed classes. `CrmArchiveService` moved to
+  `App\Modules\Shared\Services`.
+
+### D13. Customer app screens and token storage — Approved 2026-12-08 (owner)
+
+Found in Phase 7 (read from `vendor/nativephp/mobile` 4.6.1):
+- Core cannot draw native buttons, text inputs, toggles, lists or text on the phone: the
+  renderers come from the separate `nativephp/native-ui` plugin, which is not installed
+  and whose licence is unknown. Core's `SecureStorage`, `Network` and `Browser` calls
+  return null or false because their native functions are not in core.
+- The device's Laravel `APP_KEY` is generated on the phone and kept in the Android
+  Keystore / iOS Keychain.
+
+Options put to the owner:
+1. **Screens:** (a) a WebView app: mobile screens rendered by the Laravel inside the app
+   and shown in the WebView (the mode the staff app ran in), data from `/api/v1`, works
+   with core only; or (b) native screens with the `nativephp/native-ui` plugin, after the
+   owner checks its licence and installs it.
+2. **Token storage:** (a) keep the shopper token only in app-private storage, encrypted
+   with the Keystore/Keychain-held `APP_KEY`, as the owner-approved alternative under D5;
+   or (b) the same for development, keeping the D5 release gate for the premium
+   secure-storage plugin.
+
+**Owner answer (2026-12-08):** 1(a) WebView app; 2(a) the encrypted token in app-private
+storage is the owner-approved alternative under D5 (the secure-storage plugin is no longer
+a release gate).
+
+**Implementation approach:**
+- Screens are Blade pages served by the Laravel copy inside the app and shown in the
+  WebView. They live in the root `routes/mobile.php` under `/app` (route names `app.*`),
+  which nativephp/mobile loads only on the phone, in tests, in a `native:jump` session and
+  under `native:*`, so the web server never serves them. Code: `app/Modules/MobileApp` (no module route files).
+- Every screen reads and writes through `MobileApp\Support\ShopApi`, an HTTP client for
+  the server's shopper API `/api/v1` (`MOBILE_API_BASE_URL`). The app holds no prices,
+  stock, tax, coupon or payment rules: it shows what the API returns and sends the
+  shopper's choices back. Razorpay Checkout runs in the WebView and the result is verified
+  by `POST /payments/verify` on the server.
+- The shopper token and the guest cart token are kept by `MobileApp\Support\TokenStore`:
+  one file in the app's private storage, encrypted with Laravel's encrypter, whose key
+  (`APP_KEY`) the shell keeps in the Android Keystore / iOS Keychain. Tokens are never put
+  in the session, logs, URLs or the page.
+- On the phone, a middleware sends web addresses (deep links, the start URL) to the
+  matching `/app` screen; admin and other addresses go to the app home.
+- Offline: successful API reads are cached on the phone (arrays only, A14) and shown with
+  an offline notice when the server cannot be reached; changes need a connection.
+

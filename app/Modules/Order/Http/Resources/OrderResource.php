@@ -74,6 +74,14 @@ class OrderResource extends JsonResource
                     'postal_code', 'country', 'gstin',
                 ]),
             ])->all()),
+            // Carrier and tracking once the order has shipped (Phase 7, for order tracking).
+            'shipment' => $this->whenLoaded('shipment', fn () => [
+                'carrier' => $this->shipment->carrier,
+                'tracking_number' => $this->shipment->tracking_number,
+                'tracking_url' => $this->shipment->tracking_url,
+                'shipped_at' => $this->shipment->shipped_at?->toIso8601String(),
+                'delivered_at' => $this->shipment->delivered_at?->toIso8601String(),
+            ]),
             'timeline' => $this->whenLoaded('histories', fn () => $this->histories->map(fn (OrderStatusHistory $history) => [
                 'status' => $history->to_status,
                 'note' => $history->note,

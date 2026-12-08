@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Shopper sign-in, registration and password reset on the website (`/login`, `/register`, `/forgot-password`), separate from staff sign-in.
 - Website cart (guest carts join the account on sign-in), wishlist, checkout with address book, delivery method, coupon and GST breakdown, cash on delivery and Razorpay online payment.
 - Customer account pages: profile, password, addresses, order history, order tracking, cancellation and invoice download.
+- Customer shopping app (NativePHP, Android and iOS): onboarding, sign-in and registration, home, categories, search and filters, product pages, cart, wishlist, address book, checkout with Razorpay or cash on delivery, order history with delivery tracking, cancellation and invoices, profile; saved screens stay readable offline; shop links open in the app.
+- Delivery tracking (carrier, tracking number and link) in the customer order API.
 - Product reviews from customers who received the product, published after staff approval; star ratings on product pages and cards; review endpoints in the customer API; review moderation under `/admin/reviews` for the marketing role (support can read).
 
 ### Changed
@@ -47,11 +49,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mobile login shows the underlying error when `APP_DEBUG` is on.
 - API tokens now carry an audience (staff or shopper) and expire (staff 30 days, shopper 60 days).
 - Default currency is INR.
-- The admin sidebar is grouped into Catalog, Inventory, Sales, Marketing, CRM and System sections.
+- The admin sidebar is grouped into Catalog, Inventory, Sales, Marketing and System sections.
 - A coupon that has been used on an order can no longer be deleted; deactivate it instead.
 - Role permissions are only ever added by updates; changes made in the roles screen are kept.
 - The admin portal moved under `/admin` (sign-in at `/admin/login`); old admin addresses redirect permanently. Catalog screens are now `/admin/products`, `/admin/categories`, ... without `catalog/`.
 - Shopper password-reset emails link to the website's `/reset-password` page by default.
+- The staff dashboard (web and `GET /api/v1/admin/dashboard`) no longer shows CRM figures or upcoming project deadlines.
+- The NativePHP shell starts at the customer app (`NATIVEPHP_START_URL=/app`).
 
 ### Fixed
 - Mobile app called `127.0.0.1` for the API because the shell overrides `APP_URL`; `MOBILE_API_BASE_URL` is used again.
@@ -62,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - The legacy staff API paths directly under `/api/v1` (staff apps use `/api/v1/admin` since Phase 1).
+- The staff mobile app (`/mobile/*` screens) and the staff push-token endpoint `POST /api/v1/admin/profile/fcm-token`. The last version is kept under the Git tag `staff-mobile-app-final`.
+- The CRM: customer and project screens, the `/api/v1/admin/customers` and `/api/v1/admin/projects` endpoints, their permissions, and the `CRM_WEB_ENABLED` / `CRM_API_ENABLED` switches. The CRM tables and records are kept; `php artisan crm:backup` and `crm:restore` still work.
 
 ## [1.1.0] - 2026-08-11
 

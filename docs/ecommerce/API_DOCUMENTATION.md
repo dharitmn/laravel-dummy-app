@@ -80,11 +80,7 @@ rate limiter (the `api` middleware group only substitutes route bindings).
 | POST | /auth/forgot-password | auth.forgot-password | sends a staff reset link |
 | POST | /auth/logout | auth.logout | revokes the current token |
 | GET | /auth/me | auth.me | current user with roles and permissions |
-| GET | /dashboard | dashboard | `dashboard.view`. Returns `stats`, `recent_activity`, `upcoming_deadlines`. CRM numbers in `stats` are `null`, `projects_by_status` is empty and `upcoming_deadlines` is `[]` for users without `customers.view` / `projects.view` (since Phase 2), or for everyone when `crm.api_enabled` is false (Phase 5). `stats.commerce` (Phase 5) is `orders_today`, `sales_today`, `to_fulfil`, `awaiting_payment`, `failed_refunds` for users with `orders.view`, otherwise `null` |
-| GET, POST | /customers | customers.index / store | CRM. `customers.view` / `customers.create`. Query: search, status, per_page. 404 when `crm.api_enabled` is false (all CRM routes) |
-| GET, PUT/PATCH, DELETE | /customers/{uuid} | customers.show / update / destroy | CRM. `customers.*`. Soft delete |
-| GET, POST | /projects | projects.index / store | CRM. `projects.view` / `projects.create`. Query: search, status, priority, customer, mine |
-| GET, PUT/PATCH, DELETE | /projects/{uuid} | projects.show / update / destroy | CRM. Staff may update only assigned projects |
+| GET | /dashboard | dashboard | `dashboard.view`. Returns `stats` and `recent_activity`. `stats.users_total` is the staff count for users with `users.view`, otherwise `null`; `stats.commerce` (Phase 5) is `orders_today`, `sales_today`, `to_fulfil`, `awaiting_payment`, `failed_refunds` for users with `orders.view`, otherwise `null`. Since Phase 7 (D12) the CRM keys (`customers_*`, `projects_*`, `my_open_projects`) and `upcoming_deadlines` are no longer returned |
 | GET | /notifications | notifications.index | own notifications |
 | GET | /notifications/unread-count | notifications.unread-count | |
 | PATCH | /notifications/{id}/read | notifications.read | |
@@ -105,7 +101,6 @@ rate limiter (the `api` middleware group only substitutes route bindings).
 | GET, PUT/PATCH, DELETE | /users/{user} | users.show / update / destroy | cannot delete self; only a super-admin may edit or delete a super-admin |
 | POST | /profile | profile.update | own staff profile (multipart avatar) |
 | PUT | /profile/password | profile.password | |
-| POST | /profile/fcm-token | profile.fcm-token | stores device push token |
 | GET, PUT | /settings | settings.index / update | `settings.view` / `settings.update`. Store, tax and payment keys are validated (GSTIN format, state code, non-negative numbers); `inventory.low_stock_threshold` must be a whole number from 0 (Phase 3); `store.address` max 500, `invoice.prefix` 1–4 capital letters or digits (uppercased first), `tax.shipping_sac_code` 4–8 digits (Phase 5) |
 
 ### Staff orders (Phase 4, `StaffOrderController`)
@@ -197,9 +192,20 @@ The admin screen `/reports/sales` shows the same data and downloads two CSV file
   (`reviews.view`), with `POST /admin/reviews/{uuid}/approve` and `/reject`
   (`reviews.moderate`, optional `note` up to 255 characters).
 
-The CRM endpoints (`customers`, `projects`) answer 404 once `CRM_API_ENABLED=false`
-(middleware `crm:api`, decision D1). Back the data up first with `php artisan crm:backup`;
-see `NEXT_STEPS.md`.
+### Retired in Phase 7 (decision D12)
+
+These staff endpoints were removed and now answer 404:
+
+| Method | Path (after `/api/v1/admin`) | Was |
+| --- | --- | --- |
+| GET, POST | /customers | CRM customer list and create |
+| GET, PUT/PATCH, DELETE | /customers/{uuid} | CRM customer read, update, soft delete |
+| GET, POST | /projects | CRM project list and create |
+| GET, PUT/PATCH, DELETE | /projects/{uuid} | CRM project read, update, soft delete |
+| POST | /profile/fcm-token | staff app push token (the `users.fcm_token` column is kept) |
+
+The staff app's web screens under `/mobile/*` were removed too. The CRM tables and rows are
+kept; `php artisan crm:backup` and `crm:restore` still work on them.
 
 ## Part 2 — Shopper API
 
@@ -543,7 +549,7 @@ letters, digits, `.`, `-`, `:` or `_` (otherwise 422 validation error on
 | Method | Path | Body or query | Response |
 | --- | --- | --- | --- |
 | GET | /orders | `per_page` (1–50, default 15) | paginated, newest first; items only (no `addresses` or `timeline`) |
-| GET | /orders/{id} | | order with addresses and timeline |
+| GET | /orders/{id} | | order with addresses, shipment and timeline |
 | POST | /orders/{id}/cancel | `reason` (max 255, default "Cancelled by the customer.") | "Order cancelled." or, when an online payment is refunded, "Order cancelled. Your refund has been started." |
 | GET | /orders/{id}/invoice | | the GST invoice (Phase 5, see Part 1 "GST invoices"); 404 until the order ships |
 
@@ -556,7 +562,7 @@ refunds captured online payments in full.
 `fulfilment_status`, `payment_method` (`online` or `cod`), `currency`, money totals as in
 the quote plus `refunded_total`, `supply_type`, `shipping_method` (`code`, `name`),
 `coupon_code`, `can_cancel`, `payment_due_by` (end of the payment window, or null),
-`invoice_number` (detail only, null until the order ships; Phase 5), `placed_at`, `items`, `addresses` (`shipping` and `billing` snapshots) and `timeline`
+`invoice_number` (detail only, null until the order ships; Phase 5), `placed_at`, `items`, `addresses` (`shipping` and `billing` snapshots), `shipment` (detail only, Phase 7.3: `carrier`, `tracking_number`, `tracking_url`, `shipped_at`, `delivered_at`; null until the order ships) and `timeline`
 (`status`, `note`, `at`). Status values: `OrderStatus` (`pending_payment`, `confirmed`,
 `processing`, `packed`, `shipped`, `out_for_delivery`, `delivered`, `cancelled`,
 `payment_failed`, `returned`), `PaymentStatus` (`pending`, `paid`, `failed`,
@@ -716,7 +722,7 @@ are sent to `/login`. Another shopper's address or order answers 404.
 
 | Path | Auth | Page or action |
 | --- | --- | --- |
-| `/` | public | home: banners, categories, featured, new arrivals (inside the NativePHP shell it still opens the staff app until Phase 7) |
+| `/` | public | home: banners, categories, featured, new arrivals (inside the NativePHP shell every address opens the customer app under `/app`, Part 4) |
 | `/products`, `/categories/{slug}` | public | listing with the API's filters (`q`, `brand`, `min_price`, `max_price`, `in_stock`, `featured`, `sort`); invalid values are ignored; filtered and search views are `noindex` |
 | `/products/{slug}` | public | product page (variants, stock, add to cart, wishlist, reviews); 404 when not visible |
 | `POST /products/{slug}/reviews` | shopper | submit a review (same rules as the API) |
@@ -734,3 +740,33 @@ are sent to `/login`. Another shopper's address or order answers 404.
 Admin pages are under `/admin` (`routes/web.php` of each module, guard `web`, sign-in at
 `/admin/login`). Pre-Phase 6 admin URLs such as `/dashboard` or `/catalog/products` answer
 301 to their `/admin` path.
+
+## Part 4 — Customer app screens (Phase 7.3, decision D13)
+
+HTML screens of the NativePHP customer app, not API. Root `routes/mobile.php`, prefix
+`/app`, names `app.*`, middleware `web`. They exist only inside the app, in tests and in a
+`native:jump` session; on the web server `/app` answers 404. Every screen calls Part 2
+through `MobileApp\Support\ShopApi` with the shopper token from the encrypted
+`TokenStore`; nothing is read from the phone's own database. **signed in**: the
+`RequireShopper` middleware sends signed-out visitors to `/app/login` and back afterwards.
+
+| Path | Access | Screen or action (API calls) |
+| --- | --- | --- |
+| `/app` | public | home (`GET /home`); first launch goes to `/app/welcome` (onboarding) |
+| `/app/categories`, `/app/categories/{slug}`, `/app/products` | public | categories and listing with `q`, `brand`, `min_price`, `max_price`, `in_stock`, `sort`, `page` (`GET /categories`, `GET /products`) |
+| `/app/products/{slug}` | public | product, variants, reviews; review form when eligible (`GET /products/{slug}`, `.../reviews`, `.../reviews/mine`) |
+| `/app/cart`, `POST /app/cart/items`, `PUT`/`DELETE /app/cart/items/{variant}` | public | cart (`/cart`, `/cart/items`); a guest's `cart_token` is kept and sent as `X-Cart-Token` |
+| `/app/login`, `/app/register`, `/app/forgot-password`, `/app/reset-password` | public | sign-in and registration (`POST /login`, `/register`; the token is stored), password reset (`/forgot-password`, `/reset-password`) |
+| `POST /app/logout` | signed in | `POST /logout`; forgets the token and the saved personal screens |
+| `/app/wishlist`, `POST /app/wishlist`, `DELETE /app/wishlist/{item}`, `POST /app/products/{slug}/reviews` | signed in | wishlist and reviews |
+| `/app/checkout`, `POST /app/checkout` | signed in | `GET /cart`, `/addresses`, `/shipping-methods`, `POST /checkout/quote`; places with `POST /checkout` and an `Idempotency-Key`; no address yet opens the address form and returns |
+| `/app/checkout/orders/{id}`, `/app/checkout/orders/{id}/pay`, `POST .../pay` | signed in | confirmation; Razorpay Checkout for `POST /payments/intent`; the widget's ids and signature go to `POST /payments/verify` |
+| `/app/account`, `/app/account/profile` (GET, PUT), `PUT /app/account/password` | signed in | profile (`/profile`, `/profile/password`) |
+| `/app/account/addresses` (create, store, edit, update, destroy) | signed in | address book (`/addresses`) |
+| `/app/account/orders`, `/app/account/orders/{id}`, `POST .../cancel`, `GET .../invoice` | signed in | orders with tracking (`shipment`) and timeline, cancel, GST invoice |
+
+Inside the app the `RouteIntoApp` middleware sends GET requests for website addresses to
+these screens: `/products/x`, `/categories/x`, `/cart`, `/wishlist`, `/checkout...`,
+`/login`, `/register`, `/forgot-password`, `/reset-password` and `/account...` keep their
+path under `/app`; any other address (including `/` and `/admin`) opens `/app`. Deep links
+(`dummyapp://products/x`) arrive as such paths.

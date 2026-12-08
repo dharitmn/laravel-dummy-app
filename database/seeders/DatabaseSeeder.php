@@ -3,8 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use App\Modules\Customer\Models\Customer;
-use App\Modules\Project\Models\Project;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -40,18 +38,5 @@ class DatabaseSeeder extends Seeder
             ],
         );
         $manager->syncRoles(['manager']);
-
-        // Demo data for local development only.
-        if (app()->environment('local') && Customer::query()->count() === 0) {
-            Customer::factory(25)
-                ->create(['created_by' => $admin->id])
-                ->each(function (Customer $customer) use ($manager) {
-                    Project::factory(rand(0, 3))->create([
-                        'customer_id' => $customer->id,
-                        'assigned_to' => $manager->id,
-                        'created_by' => $manager->id,
-                    ]);
-                });
-        }
     }
 }

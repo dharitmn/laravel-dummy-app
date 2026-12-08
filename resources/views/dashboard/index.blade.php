@@ -1,5 +1,4 @@
 <x-app-layout title="Dashboard">
-    {{-- CRM widgets are shown only to users who may see customers or projects; their numbers are null otherwise. --}}
     @if ($stats['commerce'] !== null)
         @php($commerce = $stats['commerce'])
         <div class="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-5">
@@ -59,77 +58,9 @@
         </x-card>
     @endif
 
-    @if ($stats['customers_total'] !== null || $stats['projects_total'] !== null)
-    {{-- Stat cards --}}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        @if ($stats['customers_total'] !== null)
-        <x-card>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Customers</p>
-            <p class="mt-1 text-3xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['customers_total'] }}</p>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $stats['customers_active'] }} active · {{ $stats['customers_leads'] }} leads</p>
-        </x-card>
-        @endif
-        @if ($stats['projects_total'] !== null)
-        <x-card>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Projects</p>
-            <p class="mt-1 text-3xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['projects_total'] }}</p>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $stats['projects_by_status']['in_progress'] ?? 0 }} in progress</p>
-        </x-card>
-        <x-card>
-            <p class="text-sm text-gray-500 dark:text-gray-400">Overdue projects</p>
-            <p class="mt-1 text-3xl font-semibold {{ $stats['projects_overdue'] > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100' }}">
-                {{ $stats['projects_overdue'] }}
-            </p>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">past their due date</p>
-        </x-card>
-        <x-card>
-            <p class="text-sm text-gray-500 dark:text-gray-400">My open projects</p>
-            <p class="mt-1 text-3xl font-semibold text-gray-900 dark:text-gray-100">{{ $stats['my_open_projects'] }}</p>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">assigned to you</p>
-        </x-card>
-        @endif
-    </div>
-    @endif
-
+    {{-- Recent activity --}}
+    @can('activity.view')
     <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        @if ($stats['projects_total'] !== null)
-        {{-- Projects by status --}}
-        <x-card title="Projects by status" class="lg:col-span-1">
-            <ul class="space-y-3">
-                @foreach ($stats['projects_by_status'] as $status => $count)
-                    <li class="flex items-center justify-between text-sm">
-                        <span class="capitalize text-gray-600 dark:text-gray-300">{{ str_replace('_', ' ', $status) }}</span>
-                        <div class="flex items-center gap-3">
-                            <div class="h-2 w-32 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
-                                <div class="h-full rounded-full bg-indigo-500" style="width: {{ $stats['projects_total'] > 0 ? round($count / $stats['projects_total'] * 100) : 0 }}%"></div>
-                            </div>
-                            <span class="w-6 text-right font-medium text-gray-900 dark:text-gray-100">{{ $count }}</span>
-                        </div>
-                    </li>
-                @endforeach
-            </ul>
-        </x-card>
-
-        {{-- Upcoming deadlines --}}
-        <x-card title="Upcoming deadlines" class="lg:col-span-1">
-            @forelse ($deadlines as $project)
-                <div class="flex items-center justify-between py-2 {{ ! $loop->last ? 'border-b border-gray-100 dark:border-gray-700' : '' }}">
-                    <div>
-                        <a href="{{ route('projects.show', $project) }}" class="text-sm font-medium text-gray-900 dark:text-gray-100 hover:text-indigo-600 dark:hover:text-indigo-400">{{ $project->name }}</a>
-                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ $project->customer?->name }}</p>
-                    </div>
-                    <span class="text-sm {{ $project->isOverdue() ? 'font-semibold text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400' }}">
-                        {{ $project->due_date->format('M j') }}
-                    </span>
-                </div>
-            @empty
-                <p class="text-sm text-gray-500 dark:text-gray-400">No upcoming deadlines.</p>
-            @endforelse
-        </x-card>
-        @endif
-
-        {{-- Recent activity --}}
-        @can('activity.view')
         <x-card title="Recent activity" class="lg:col-span-1">
             @forelse ($activity as $entry)
                 <div class="py-2 {{ ! $loop->last ? 'border-b border-gray-100 dark:border-gray-700' : '' }}">
@@ -146,6 +77,6 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400">No recent activity.</p>
             @endforelse
         </x-card>
-        @endcan
     </div>
+    @endcan
 </x-app-layout>

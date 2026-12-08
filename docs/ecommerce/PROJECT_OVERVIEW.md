@@ -31,7 +31,7 @@ decision retires it.
 | Reviews | Only buyers with a delivered order; published after staff approval (D11) |
 | Premium NativePHP plugins | Deferred. Secure token storage is required before production release |
 
-## What exists today (verified 2026-12-07)
+## What existed before the transformation (verified 2026-12-07)
 
 An internal portal for staff:
 
@@ -42,8 +42,9 @@ An internal portal for staff:
   call the central API over HTTP.
 - REST API at `/api/v1` with Sanctum bearer tokens.
 
-No e-commerce code exists yet. The CRM and the staff mobile app above keep working until
-their replacements are verified (D1, D4).
+No e-commerce code existed then. Since then Phases 1–6 built the e-commerce backend,
+admin and storefront, and Phase 7 removed the CRM code and the staff mobile app (D12; the
+CRM tables are kept, Git tag `staff-mobile-app-final`). See `IMPLEMENTATION_STATUS.md`.
 
 ## Technology stack (installed versions)
 

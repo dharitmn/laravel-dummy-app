@@ -79,6 +79,6 @@ class ApiAuthTest extends TestCase
     public function test_guest_cannot_access_protected_endpoints(): void
     {
         $this->getJson('/api/v1/admin/auth/me')->assertUnauthorized();
-        $this->getJson('/api/v1/admin/customers')->assertUnauthorized();
+        $this->getJson('/api/v1/admin/orders')->assertUnauthorized();
     }
 }

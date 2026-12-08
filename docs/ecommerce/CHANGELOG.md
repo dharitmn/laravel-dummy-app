@@ -4,6 +4,82 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-08 — Phase 7.3: customer app (WebView) on the shopper API (branch `feature/ecommerce-phase-7`)
+
+- **D13 answered by the owner:** WebView app; the shopper token is kept encrypted in
+  app-private storage (key in the Keystore/Keychain), the approved alternative under D5.
+- **Module `app/Modules/MobileApp`:** `ShopApi` (HTTP client for `/api/v1`, bearer and
+  guest cart tokens, 401 signs out, connection failures and 5xx become `ShopUnreachable`),
+  `ApiResult`, `TokenStore` (one encrypted file, 0600), `OfflineCache` (last copy of each
+  screen, personal copies encrypted per account and dropped on sign-out), `RequireShopper`
+  and `RouteIntoApp` middleware (the latter global, active only inside the native shell),
+  controllers Auth, Catalog, Cart, Checkout and Account.
+- **Screens** (`resources/views/app`, `x-app-shell`): onboarding, sign-in, registration,
+  password reset, home, categories, listing with search and filters, product with variants
+  and reviews, cart, wishlist, checkout with server quote and idempotency key, Razorpay
+  payment and server verification, confirmation, account, profile and password, address
+  book, orders with tracking, cancel and invoice, offline page.
+- **API:** the shopper order detail now includes `shipment` (carrier, tracking number and
+  link, shipped and delivered times); additive.
+- **Bundle:** `storage/app/private` and `storage/app/public` excluded from the app bundle.
+  `.env.example`: `NATIVEPHP_START_URL=/app`, `NATIVEPHP_DEEPLINK_HOST`, `NATIVEPHP_DEEPLINK_PATHS`.
+- **Tests:** `tests/Feature/MobileApp/CustomerAppTest` (16 tests): screens rendered from
+  real API answers, token encrypted on disk and absent from the session, refused sign-in,
+  sign-in redirect and return, 401 sign-out, guest cart token, checkout sends only the
+  choices with an `Idempotency-Key`, online payment verified by the server, offline copies
+  and the offline page, sign-out drops personal copies, order tracking and cancel refusal,
+  address then back to checkout, deep-link mapping on and off the phone, unreadable
+  credentials file. Bundle exclusion assertion added. Main suite 414 passed; MySQL
+  suite 13 passed.
+- **Browser check** in a `native:jump`-style server (`JUMP_BRIDGE_PORT`, port 8123) against
+  the local API: onboarding, home, categories, listing, product, add to cart as a guest,
+  cart. One tagged product (`app-smoke-bottle`), its category, stock rows, guest cart and
+  activity rows were added for the check and deleted afterwards.
+- Docs: D5 plugin evaluation, D13 details, ARCHITECTURE (Mobile app), API_DOCUMENTATION
+  (order `shipment`, Part 4 app screens), KNOWN_ISSUES (K2, K9, K45, K46 updated; K48–K50
+  added), IMPLEMENTATION_STATUS, NEXT_STEPS, README, root CHANGELOG.
+- Not done: the Android device check (7.4, owner's terminal); admin modules are still in
+  the bundle (K2).
+
+## 2026-12-08 — Phase 7.0–7.2: staff app and CRM retired (branch `feature/ecommerce-phase-7`)
+
+- **Audit.** Read the staff app, the CRM modules and every dependency on them, and
+  NativePHP 4.6.1 core: most EDGE elements have no on-device renderer without the
+  `nativephp/native-ui` plugin, and SecureStorage, Network and Browser do nothing in core.
+  Recorded D12 (approved by the owner's Phase 7 brief) and D13 (pending: WebView or
+  native screens for the customer app, and token storage).
+- **Tag** `staff-mobile-app-final` on `d576216`, pushed.
+- **7.1 staff app removed:** Mobile module (controllers, `mobile.auth` middleware,
+  `ApiClient`, routes), `app/Livewire/Mobile`, `resources/views/mobile`, the mobile layout,
+  `app/NativeComponents/Home.php` and its view, the shell redirect from `/` (K44 removed),
+  `POST /api/v1/admin/profile/fcm-token`. Root `routes/mobile.php` is now an empty file
+  for the customer app; `.env.example` starts the shell at `/`.
+- **7.2 CRM retired:** Customer and Project modules, `CustomersTable`, `ProjectsTable` and
+  their views, CRM views, sidebar group, dashboard CRM figures and deadlines (web and staff
+  API), `ProjectAssignedNotification`, `EnsureCrmEnabled`, `config/crm.php`, the CRM
+  factories and demo seeding, the `User` project relations, the `/customers` and
+  `/projects` bookmark redirects. Migration `2026_12_08_700001` deletes the `customers.*`
+  and `projects.*` permissions (D12 exception to D7). `CrmArchiveService` moved to
+  `Shared\Services` and matches the old class names as text; `crm:backup` and
+  `crm:restore` work. The `projects` settings group is hidden. Tables and rows are kept.
+- **Tests:** removed `CustomerApiTest` and `ProjectApiTest`; rewrote `CrmRetirementTest`
+  (routes and endpoints gone, permissions deleted and restored by the migration, tables
+  kept, backup and restore) and `DashboardVisibilityTest`; four permission and audience
+  tests now use non-CRM permissions and endpoints. Main suite 398 passed; MySQL suite
+  13 passed.
+- Docs: D12 details, ARCHITECTURE, API_DOCUMENTATION (retired endpoints, dashboard
+  response), DATABASE_SCHEMA, KNOWN_ISSUES (K2, K8, K9 updated; K44 removed; K45–K47
+  added), IMPLEMENTATION_STATUS, NEXT_STEPS, root CHANGELOG.
+- Not done: the customer app (blocked on D13). The local dev database has not run
+  migration `700001`.
+
+## 2026-12-08 — Phase 6 merged (branch `docs/phase-6-merged`)
+
+- Phase 6 merged into `master` through pull request #7 (merge commit `d576216`); the merged
+  `master` is identical to the branch and the full suite passes on it (406 tests).
+- Docs: IMPLEMENTATION_STATUS and NEXT_STEPS record the merge; Phase 7 waits for the
+  owner's go-ahead and the questions in NEXT_STEPS.
+
 ## 2026-12-08 — Phase 6: storefront website and product reviews (branch `feature/ecommerce-phase-6`)
 
 Commits: `19c2ea9` (6.0 decisions D10, D11), `ac5f8c4` (6.1 admin under `/admin`),

@@ -22,6 +22,6 @@ Route::get('{section}/{rest?}', function (Request $request, string $section, ?st
 
     return redirect('/admin/'.$path.($query ? '?'.$query : ''), 301);
 })->where([
-    'section' => 'dashboard|orders|shoppers|customers|projects|users|roles|settings|inventory|shipping-methods|coupons|banners|reports|notifications|profile|catalog',
+    'section' => 'dashboard|orders|shoppers|users|roles|settings|inventory|shipping-methods|coupons|banners|reports|notifications|profile|catalog',
     'rest' => '.*',
 ]);

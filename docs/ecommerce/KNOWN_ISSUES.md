@@ -10,7 +10,8 @@ reset seeded roles; decided by D7 and fixed in Phase 2), **K18** (shopper passwo
 not wired; built in Phase 4.1 with its own notification and `shop.password_reset_url`),
 **K30** (no coupon or banner admin screens; built in Phase 5.3 and 5.4), **K33** (no order
 admin screen; built in Phase 5.1), **K34** (rule refusals logged as errors; fixed in Phase
-5.8).
+5.8), **K44** (`/` in the NativePHP shell opened the staff app; the redirect was removed with
+the staff app in Phase 7, D12).
 
 ## Security
 
@@ -24,8 +25,14 @@ Fix: after every staff phone runs a build from Phase 1 or later, delete the old 
 **K2. The mobile bundle contains the whole codebase.**
 Server secrets are now stripped from the bundled `.env` (Phase 1.8: passwords, tokens,
 payment keys, mail username). Admin-only PHP code and views are still inside the app
-bundle, though they cannot reach server data without a staff token.
-Fix: Phase 7 reviews `cleanup_exclude_files` for admin modules.
+bundle, though they cannot reach server data without a staff token. Phase 7 removed the
+staff app and the CRM code, but the admin modules are still bundled.
+Since Phase 7.3 the build machine's `storage/app/private` (CRM backups, preview
+credentials) and `storage/app/public` (uploads) are excluded. The admin modules stay: the
+phone boots every module listed in `ModuleServiceProvider` and runs every module's
+migrations on its own SQLite database, so removing their folders would break the boot.
+Fix: a device-only module list (only `MobileApp`, `Shared` and what the boot needs), then
+exclude the admin modules and views; verify with a device build.
 
 **K4. Trusted proxies are set to `*`.**
 `bootstrap/app.php` trusts every proxy for local tunnel testing. In production this lets
@@ -56,14 +63,16 @@ crashed the app this way (`gethostname()` is missing on Android PHP); it is now 
 **K8. `<webview>` cannot load a URL.**
 The EDGE `<webview>` element only accepts inline HTML, so native and web screens cannot
 be mixed inside one screen. The app boots in WebView mode (`NATIVEPHP_BOOT_MODE=web`);
-the `/home` native route is parked.
+the parked `/home` native route was removed in Phase 7. Core 4.6.1 also has no on-device
+renderer for most EDGE elements without the `nativephp/native-ui` plugin (D13).
 
 **K9. Premium plugins are not installed.**
 Biometrics, push notifications, geolocation and secure storage facades exist in core but
-do nothing without paid plugins. Their calls in `app/Livewire/Mobile/DeviceSettings.php`
-are wrapped in `rescue()` and silently fail. The purchase is deferred (D5). Until then the
-customer app keeps its token in the on-device session, which is acceptable for testing
-only: secure storage is a release gate in Phase 8.
+do nothing without paid plugins. Their calls return null or false without an error (the
+staff app's device settings screen that used them was removed in Phase 7). The purchase is
+deferred (D5; evaluation in D5). The customer app keeps its token in the encrypted
+`TokenStore` file instead, the owner-approved alternative (D13). Connectivity is detected
+from failed requests, not from the `Network` facade.
 
 **K10. `APP_URL` is replaced on the phone.**
 The shell overrides `APP_URL` to `http://127.0.0.1`. The phone reaches the server through
@@ -238,8 +247,44 @@ checkout reloads the page with a new server quote, and cart changes post a form.
 the API services and works without JavaScript except for Razorpay Checkout. Livewire
 components can be added later on the same services if smoother updates are wanted.
 
-**K44. `/` inside the NativePHP shell still opens the staff app.**
-`CatalogController::home` redirects to `/mobile/dashboard` when `NATIVEPHP_PLATFORM` is
-set, so the staff mobile app keeps working until it is replaced in Phase 7 (D4). Remove the
-redirect with the staff screens.
+## Customer mobile app (Phase 7)
+
+**K45. The customer app has not been checked on a phone yet.**
+The screens (Phase 7.3, D13) pass the feature tests and a browser check in a
+`native:jump`-style server, but no `native:run android` build has been made with them.
+Things only a device shows: the WebView reaching `MOBILE_API_BASE_URL`, the Keystore-held
+`APP_KEY` across app restarts, deep links, Razorpay Checkout inside the WebView, the back
+button. Fix: an Android build and walk-through by the owner (`native:run` is run from the
+owner's terminal).
+
+**K46. Local `.env` files may still point the shell at the staff app.**
+A development `.env` created before Phase 7 has `NATIVEPHP_START_URL=/mobile/dashboard`,
+which now answers 404 on the phone. Set it to `/app` (as in `.env.example`) before the next
+`native:run`. (`RouteIntoApp` would also send it to `/app`, but only from a known shop path.)
+
+**K47. Old CRM rows in the activity log.**
+The dashboard's recent activity can still list old CRM changes, shown as "(customer)" or
+"(project)", with no link. The rows are kept on purpose (D12). They age out of the list as
+new activity is logged.
+
+**K48. The customer app is read-only offline.**
+Saved screens (home, catalog, product, cart, wishlist, orders, addresses, profile) are shown
+from the last successful read for up to 7 days, marked as offline; prices and stock may
+have changed. Adding to the cart, checkout, payments and every form need a connection and
+answer "You are offline...". There is no queue of offline changes. A screen never opened
+before shows the offline page.
+
+**K49. Some app screens open server pages.**
+Razorpay Checkout loads Razorpay's script in the WebView (needs a connection to Razorpay).
+The invoice screen shows the GST invoice from the API; its download link is the server's
+signed invoice URL and opens in the WebView. Images load from the server's URLs. Android
+App Links (`https` deep links) also need the server to publish `/.well-known/assetlinks.json`,
+which is not built yet; the `dummyapp://` scheme works without it.
+
+**K50. Shopper tokens on the phone last 60 days.**
+The lifetime is `auth.api_tokens.shopper_expiration_days`. The app keeps the token until it
+is refused (401), then asks the shopper to sign in again.
+There is no refresh token. Signing out from the app revokes the token on the server; when
+the phone is offline at sign-out, the token is only forgotten on the phone and stays valid
+on the server until it expires.
 

@@ -23,7 +23,7 @@ app/Modules/<Module>/
   Repositories/              present in older modules only
   Services/                  business logic
   Support/                   small value objects and helpers (optional)
-  routes/web.php, storefront.php, api.php, customer-api.php, mobile.php
+  routes/web.php, storefront.php, api.php, customer-api.php
 ```
 
 `app/Providers/ModuleServiceProvider.php` loads each module's route files from an
@@ -34,7 +34,6 @@ because `glob()` fails inside the NativePHP runtime on Android. Route files (A11
 | --- | --- | --- | --- |
 | `routes/web.php` | admin Blade/Livewire pages (`auth:web`) | `/admin` (since Phase 6, D10) | as written, unchanged by the prefix |
 | `routes/storefront.php` | customer website pages, middleware `web` (`auth:customer` for account pages) | site root (Phase 6, D10) | `shop.*` |
-| `routes/mobile.php` | staff mobile Blade screens | as written | `mobile.*` |
 | `routes/api.php` | staff API | `/api/v1/admin` (the legacy `/api/v1` mount was removed in Phase 4.1) | `api.admin.*` |
 | `routes/customer-api.php` | shopper API | `/api/v1` | `api.shop.*` |
 
@@ -43,7 +42,12 @@ files must not add `api/v1` themselves, and admin route files must not add `admi
 
 The root `routes/web.php` holds only `/admin` (staff to the dashboard, guests to
 `/admin/login`) and the permanent redirects from pre-Phase 6 admin bookmarks
-(`/dashboard`, `/orders/...`, `/catalog/products` → `/admin/products`, ...). The storefront
+(`/dashboard`, `/orders/...`, `/catalog/products` → `/admin/products`, ...; the retired
+CRM paths `/customers` and `/projects` are no longer redirected).
+
+The root `routes/mobile.php` is not a module file: nativephp/mobile loads it only inside
+the native runtime, in tests and under `native:*` commands. Since Phase 7 it is empty
+until the customer app screens are added (D13). The storefront
 home `/` is in `Catalog/routes/storefront.php`. All admin paths in the table below are under
 `/admin` since Phase 6.
 
@@ -61,23 +65,22 @@ home `/` is in `Catalog/routes/storefront.php`. All admin paths in the table bel
 | Auth | Staff web login, password reset, email verification, staff API token login, failed-login activity log |
 | Catalog | HSN codes and GST rates, category tree, brands, attributes and values, products, variants, images, publish workflow; admin screens under `/admin/products`, `/admin/categories`, ... (Phase 2, rules in A13; the `catalog/` URL segment was dropped in Phase 6, route names keep `catalog.`); storefront home, listing, category and product pages (Phase 6) |
 | Inventory | Default warehouse, stock per variant and warehouse, `StockService` (locked adjustments, stock counts, append-only ledger, low-stock alerts), admin screens under `/inventory` (Phase 3, rules in A15) |
-| User | Staff user management, staff profile, push token storage |
+| User | Staff user management, staff profile (the staff push-token endpoint was removed in Phase 7, D12; the `users.fcm_token` column is kept) |
 | RolePermission | Roles and permissions (Spatie), `StaffRole` enum, protected `super-admin` and `admin` roles |
 | Settings | Typed key/value settings, cached as a plain array (`SettingsService`, A14) |
 | Notification | Database + mail notifications, header bell, API |
-| Dashboard | CRM statistics, recent activity, upcoming deadlines; CRM numbers only for users with CRM permissions and while the CRM switch for that interface is on, a catalog card for catalog users, low and out-of-stock counts for inventory users (web only), commerce cards for order users (Phase 5) |
+| Dashboard | Staff user count, recent activity (`activity.view`), a catalog card for catalog users, low and out-of-stock counts for inventory users (web only), commerce cards for order users (Phase 5). The CRM figures and upcoming deadlines were removed in Phase 7 (D12) |
 | Report | `SalesReportService`: today's commerce numbers, the sales and GST report for a date range, the GST invoice register; admin screen `/reports/sales` with CSV downloads and `GET /api/v1/admin/reports/sales` (Phase 5) |
-| Customer | CRM leads/accounts (not shoppers). Being retired (D1): routes behind the `crm` switch; `CrmArchiveService` with `crm:backup` and `crm:restore` (Phase 5) |
-| Project | CRM projects linked to CRM customers. Routes behind the `crm` switch (D1) |
-| Mobile | Staff mobile app screens (Blade in WebView) and `ApiClient`. To be replaced (D4) |
-| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository`, `TokenAudience` enum, `EnsureTokenAudience` middleware (alias `audience`), `Support\Money` (₹ with Indian digit grouping, percentages), `Exceptions\BusinessRuleViolation` (base of every module's rule errors: catalog, inventory, cart, coupon, checkout, order, payment; not written to the error log, K34), `EnsureCrmEnabled` middleware (alias `crm`, Phase 5) |
+| Shared | `ApiResponses` trait, `HasUuid` trait, `BaseRepository`, `TokenAudience` enum, `EnsureTokenAudience` middleware (alias `audience`), `Support\Money` (₹ with Indian digit grouping, percentages), `Exceptions\BusinessRuleViolation` (base of every module's rule errors: catalog, inventory, cart, coupon, checkout, order, payment; not written to the error log, K34), `Services\CrmArchiveService` (`crm:backup`, `crm:restore` for the kept CRM tables, query builder only, D12) |
 
-Other application code: `app/Livewire/` (CustomersTable, ProjectsTable, UsersTable,
-NotificationBell, Catalog/ProductsTable, Catalog/BrandsTable, Catalog/HsnCodesTable,
+Other application code: `app/Livewire/` (UsersTable, NotificationBell,
+Catalog/ProductsTable, Catalog/BrandsTable, Catalog/HsnCodesTable,
 Inventory/StockLevelsTable, Inventory/StockMovementsTable, Sales/OrdersTable,
-Sales/ShoppersTable,
-Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
-`app/NativeComponents/Home.php` (parked native screen).
+Sales/ShoppersTable), `app/Models/User.php`.
+
+Retired in Phase 7 (D12, Git tag `staff-mobile-app-final` keeps the last version): the
+Customer, Project and Mobile modules, the CRM Livewire tables and views, the staff app
+screens under `/mobile/*`, `app/NativeComponents/Home.php` and the `crm` switch.
 
 ### Request flow
 
@@ -101,11 +104,10 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 - **Dates:** stored in UTC. Pages, invoices, reports and coupon or banner date inputs use
   `config('shop.timezone')` (`SHOP_TIMEZONE`, default `Asia/Kolkata`); report days are whole
   days in that time zone.
-- **Staff mobile app:** the NativePHP shell runs a full copy of this Laravel app on the
-  phone with its own SQLite database. Screens under `/mobile/*` are Blade pages in a
-  WebView. Data comes from the central server's staff API (`/api/v1/admin`) through
-  `App\Modules\Mobile\Support\ApiClient` over HTTP, using the token kept in the on-device
-  session.
+- **Mobile app (D13, Phase 7.3):** the customer app is a WebView app. Its screens are Blade
+  pages under `/app`, rendered by the Laravel copy inside the app; every screen reads and
+  writes through the shopper API `/api/v1` on the server (see "Mobile app" below). The
+  staff app was removed in Phase 7 (D12).
 
 ### Authentication and authorization (since Phase 1)
 
@@ -125,7 +127,6 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
   product-manager, inventory-manager, order-manager, support, marketing. Only a
   super-admin grants super-admin or manages super-admin users (A10). First super-admin:
   `php artisan staff:grant-super-admin {email}`.
-- Staff may update only projects assigned to them (`ProjectPolicy`).
 - Rate limiters (`AppServiceProvider`): `api`, `login` (per email and IP), `register`
   (per IP), `catalog`, `webhooks`, `coupon`, `password-reset`.
 - Guests are sent to the sign-in page of the area they asked for (`/admin/login` or
@@ -138,8 +139,8 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 
 - Tailwind CSS 4 via Vite. No JavaScript framework beyond what Livewire ships.
 - Admin layout `resources/views/components/app-layout.blade.php`: sidebar with
-  permission-gated links grouped in `x-nav-group` sections (Catalog, Inventory, Sales, Marketing, CRM,
-  System; the CRM section is hidden when `crm.web_enabled` is false; a section
+  permission-gated links grouped in `x-nav-group` sections (Catalog, Inventory, Sales, Marketing,
+  System; the CRM section was removed in Phase 7; a section
   shows only when the user can see one of its links), light/dark theme toggled by a `dark`
   class saved in `localStorage`.
 - Blade components: button, input, select, textarea, checkbox, label, badge, card,
@@ -170,8 +171,14 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
 
 ### Mobile (NativePHP 4.6.1)
 
-- Boot mode `NATIVEPHP_BOOT_MODE=web`: the shell opens `NATIVEPHP_START_URL`
-  (`/mobile/dashboard`) in a WebView.
+- Boot mode `NATIVEPHP_BOOT_MODE=web`: the shell opens `NATIVEPHP_START_URL` in a
+  WebView (`/app` in `.env.example` since Phase 7.3; the staff `/mobile/dashboard` is gone).
+- Core 4.6.1 has no on-device renderer for most EDGE elements (button, text input,
+  toggle, image, text, webview, ...): they come from the `nativephp/native-ui` plugin,
+  which is not installed. Bridge functions in core: Device, Dialog (alert, toast), File
+  (copy, move), System, UI, AsyncTask, Perf. SecureStorage, Network, Browser, Biometrics
+  and PushNotifications return nothing without their plugins: core has their PHP classes
+  but no Android or iOS code behind the bridge calls (see D5 evaluation, D13).
 - Native EDGE elements available in core: ActivityIndicator, BottomBar, BottomNav,
   BottomSheet, Button, Canvas, Column, Divider, Fab, GestureArea, Icon, Image, LazyGrid,
   Pressable, Refreshable, Row, ScrollView, SearchItem, SideNav, Spacer, Stack, Text,
@@ -183,7 +190,8 @@ Mobile/ProfileForm, Mobile/DeviceSettings), `app/Models/User.php`,
   plugins that are not installed (purchase deferred, D5).
 - Registered plugins: `nativephp/mobile-camera` only (`app/Providers/NativeServiceProvider.php`).
 - Native routes go in the root `routes/mobile.php`, which the package loads only on device,
-  in tests and under `native:*` commands.
+  in tests, in a `native:jump` session (`JUMP_BRIDGE_PORT` set) and under `native:*`
+  commands. On the web server `/app` answers 404.
 
 ## 2. Target architecture (approved)
 
@@ -279,35 +287,56 @@ No rate or charge is written in code; all come from `hsn_codes`, `settings` and
   reservations. Cash on delivery orders sell the stock when placed. Cancellations and
   returns put stock back through `restock`. Carts never reserve.
 
-### CRM retirement (D1)
+### CRM retirement (D1, D12) — done in Phase 7
 
-Built in Phase 5 (A20 refines D1):
-
-- `config/crm.php` flags `web_enabled` (`CRM_WEB_ENABLED`) and `api_enabled`
-  (`CRM_API_ENABLED`), both default `true`.
-- The routes stay registered (so `route()` calls keep working and `route:cache` is
-  unaffected); middleware `crm:web` / `crm:api` (`EnsureCrmEnabled`) answers 404 when the
-  flag is off. `CustomersTable` and `ProjectsTable` also refuse to boot, so Livewire
-  update requests cannot reach them.
-- With the web flag off the sidebar hides the CRM group and the dashboard leaves out CRM
-  numbers and deadlines; the staff API dashboard follows the API flag.
-- Before switching off: `php artisan crm:backup {folder outside the app}` writes customers,
-  projects and their activity-log and notification rows to one JSON file and prints its
-  SHA-256. `crm:restore {file}` inserts rows that are missing. Tables and data are never
-  removed; rollback is setting the flag back to `true`.
-- Web retirement is the owner's switch after deploying Phase 5; API retirement comes with
-  the staff app replacement (Phase 7).
+- Phase 5 put the CRM behind a switch (`config/crm.php`); Phase 7 removed the CRM code
+  and the switch (D12). Pages, staff API endpoints, Livewire tables, policies, the
+  project-assigned notification, demo seeding and the `customers.*` / `projects.*`
+  permissions are gone (migration `2026_12_08_700001`, with a `down()` that restores the
+  default grants).
+- The `customers` and `projects` tables and their rows, and the CRM rows of
+  `activity_log` and `notifications`, are kept. The dashboard's recent activity still lists
+  old CRM entries (it shows the stored class name only).
+- `php artisan crm:backup {folder outside the app}` writes those rows to one JSON file and
+  prints its SHA-256; `crm:restore {file}` inserts rows that are missing.
+  `Shared\Services\CrmArchiveService` matches the old class names as text, so it needs no
+  CRM code. The old code can be read at the Git tag `staff-mobile-app-final`.
+- Dropping the tables needs its own decision and backup plan; it is not planned.
 
 ### Mobile app (D4, D5)
 
-- The customer app replaces the staff app in Phase 7. Before removal, the staff app is
-  tagged `staff-mobile-app-final` in Git.
-- Screens are built from native EDGE elements and call `/api/v1` with a `shopper` token.
-- Offline cart view and cached product data live in the phone's local SQLite database.
-- Connectivity from the `Network` facade. Deep links via `deeplink_scheme`,
-  `deeplink_host` and `deeplink_paths` in `config/nativephp.php`.
-- Interim token storage is the on-device session. Secure storage is a release gate for
-  Phase 8 (D5). Push and biometrics follow after licensing.
+- The staff app was removed in Phase 7 (D12) after tagging it `staff-mobile-app-final`.
+- **Screens (D13):** Blade pages in `resources/views/app/` with the `x-app-shell`
+  component (top bar, offline notice, messages, bottom tabs Home, Shop, Cart, Wishlist,
+  Account). Routes `app.*` under `/app` in the root `routes/mobile.php`; controllers in
+  `app/Modules/MobileApp/Http/Controllers` (Auth, Catalog, Cart, Checkout, Account). The
+  module has no routes of its own in `ModuleServiceProvider`. Alpine is used for the
+  variant picker and onboarding steps only.
+- **One backend:** controllers call `MobileApp\Support\ShopApi`, an HTTP client for
+  `{MOBILE_API_BASE_URL}/api/v1` (`MOBILE_API_INTERNAL_URL` for previews on the build
+  machine). The app holds no pricing, stock, tax, coupon, checkout or payment rule; it
+  sends the shopper's choices and shows the answer. Checkout sends an `Idempotency-Key`
+  made when the page was shown; Razorpay results go to `POST /payments/verify`.
+- **Errors:** a 422 with `errors` shows under the form fields; other refusals show as a
+  message. A refused token (401) signs the shopper out (`SignInRequired`); no connection,
+  a timeout or a 5xx throws `ShopUnreachable` (offline page for GET, message for forms).
+- **Tokens (D13, D5 alternative):** `MobileApp\Support\TokenStore` keeps the shopper token,
+  display fields of the account and the guest cart token in one file in app-private
+  storage (`storage/app/private/customer-app.credentials`), encrypted with `Crypt`; on the
+  phone the key (`APP_KEY`) is held by the Android Keystore or iOS Keychain. Never in the
+  session, a page, a URL or a log. An unreadable file means signed out.
+- **Offline:** `MobileApp\Support\OfflineCache` keeps the last successful answer of each
+  screen read (arrays only, A14) in the phone's `file` cache store for 7 days and shows it
+  with an offline notice when the server cannot be reached. Shopper data is keyed by
+  account, encrypted, and dropped on sign-out. Changes (cart, checkout, forms) always need
+  a connection.
+- **Deep links:** `RouteIntoApp` (global middleware, acts only inside the native shell and
+  only on GET) sends every web address to `/app`: shop paths keep their path
+  (`dummyapp://products/x` and `https://{host}/products/x` open `/app/products/x`),
+  anything else (admin, unknown) opens `/app`. Configure `NATIVEPHP_DEEPLINK_SCHEME`,
+  `NATIVEPHP_DEEPLINK_HOST` and `NATIVEPHP_DEEPLINK_PATHS`.
+- Secure storage, push and biometrics plugins are not used (D5 evaluation). Push and
+  biometrics follow after licensing.
 - The mobile bundle must not carry server secrets: payment keys, mail and Redis
   passwords are added to `cleanup_env_keys` (Phase 1).
 
