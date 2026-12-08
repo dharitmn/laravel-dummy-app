@@ -36,9 +36,9 @@
         <div class="space-y-6">
             <x-card title="Publishing">
                 @if ($product->isPublished())
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Shoppers can see and buy this product.</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-400">Customers can see and buy this product.</p>
                 @else
-                    <p class="text-sm text-gray-600 dark:text-gray-400">Shoppers cannot see this product.</p>
+                    <p class="text-sm text-gray-600 dark:text-gray-400">Customers cannot see this product.</p>
                     @if ($publishProblems)
                         <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-yellow-800 dark:text-yellow-300">
                             @foreach ($publishProblems as $problem)
@@ -62,7 +62,7 @@
                             </form>
                         @endunless
                         @if ($product->status !== \App\Modules\Catalog\Enums\ProductStatus::Archived)
-                            <form method="POST" action="{{ route('catalog.products.archive', $product) }}" onsubmit="return confirm('Archive this product? It will be hidden from shoppers.')">
+                            <form method="POST" action="{{ route('catalog.products.archive', $product) }}" onsubmit="return confirm('Archive this product? It will be hidden from customers.')">
                                 @csrf
                                 <x-button variant="secondary">Archive</x-button>
                             </form>

@@ -43,7 +43,7 @@
         <input type="hidden" name="is_active" value="0">
         <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
             <x-checkbox name="is_active" value="1" :checked="(bool) old('is_active', $category?->is_active ?? true)" />
-            Active (hidden categories and their products are not shown to shoppers)
+            Active (hidden categories and their products are not shown to customers)
         </label>
     </div>
 </div>

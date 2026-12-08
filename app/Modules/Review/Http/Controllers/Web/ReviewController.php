@@ -63,7 +63,7 @@ class ReviewController extends Controller
         $this->authorize('moderate', $review);
         $this->reviews->reject($review, $request->user(), $this->note($request));
 
-        return back()->with('success', 'Review rejected. It is not shown to shoppers.');
+        return back()->with('success', 'Review rejected. It is not shown to customers.');
     }
 
     private function note(Request $request): ?string

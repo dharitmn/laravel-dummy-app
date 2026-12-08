@@ -76,7 +76,9 @@ class CrmRetirementTest extends TestCase
 
         $admin = $this->withRole('admin');
         $this->actingAs($admin, 'web');
-        $this->get('/admin/customers')->assertNotFound();
+        // /admin/customers now lists the website's customers (shopper accounts), not the CRM.
+        $this->get('/admin/customers')->assertOk()->assertSee('All customers');
+        $this->get('/admin/customers/create')->assertNotFound();
         $this->get('/admin/projects')->assertNotFound();
         $this->get('/admin/dashboard')->assertOk()
             ->assertDontSee('Overdue projects')

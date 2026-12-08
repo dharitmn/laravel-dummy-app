@@ -32,7 +32,7 @@
                     <tr class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                         <th class="px-4 py-3">Order</th>
                         <th class="px-4 py-3">Placed</th>
-                        <th class="px-4 py-3">Shopper</th>
+                        <th class="px-4 py-3">Customer</th>
                         <th class="px-4 py-3 text-right">Items</th>
                         <th class="px-4 py-3 text-right">Total</th>
                         <th class="px-4 py-3">Payment</th>

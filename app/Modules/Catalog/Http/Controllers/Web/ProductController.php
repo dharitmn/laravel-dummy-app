@@ -107,7 +107,7 @@ class ProductController extends Controller
 
         $this->products->unpublish($product);
 
-        return back()->with('success', "{$product->name} is back to draft and hidden from shoppers.");
+        return back()->with('success', "{$product->name} is back to draft and hidden from customers.");
     }
 
     public function archive(Product $product): RedirectResponse
@@ -116,7 +116,7 @@ class ProductController extends Controller
 
         $this->products->archive($product);
 
-        return back()->with('success', "{$product->name} is archived and hidden from shoppers.");
+        return back()->with('success', "{$product->name} is archived and hidden from customers.");
     }
 
     private function formOptions(?Product $product = null): array

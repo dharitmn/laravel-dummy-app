@@ -9,7 +9,7 @@
     </div>
 
     @if ($brands->count() === 0)
-        <x-empty-state title="No brands found" description="Brands are optional. Add them if you want shoppers to filter by brand." />
+        <x-empty-state title="No brands found" description="Brands are optional. Add them if you want customers to filter by brand." />
     @else
         <div class="overflow-x-auto rounded-xl bg-white dark:bg-gray-800 shadow-sm ring-1 ring-gray-950/5 dark:ring-white/10">
             <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">

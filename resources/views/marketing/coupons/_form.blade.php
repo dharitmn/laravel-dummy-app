@@ -54,7 +54,7 @@
     </div>
 
     <div>
-        <x-label for="per_customer_limit" value="Uses per shopper" />
+        <x-label for="per_customer_limit" value="Uses per customer" />
         <div class="mt-1"><x-input id="per_customer_limit" name="per_customer_limit" type="number" min="1" :value="old('per_customer_limit', $coupon?->per_customer_limit)" placeholder="No limit" /></div>
         <x-input-error :messages="$errors->get('per_customer_limit')" />
     </div>
