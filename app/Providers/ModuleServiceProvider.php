@@ -24,14 +24,10 @@ use App\Modules\Catalog\Policies\BrandPolicy;
 use App\Modules\Catalog\Policies\CategoryPolicy;
 use App\Modules\Catalog\Policies\HsnCodePolicy;
 use App\Modules\Catalog\Policies\ProductPolicy;
-use App\Modules\Customer\Models\Customer;
-use App\Modules\Customer\Policies\CustomerPolicy;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Policies\InventoryPolicy;
 use App\Modules\Order\Models\Order;
 use App\Modules\Order\Policies\OrderPolicy;
-use App\Modules\Project\Models\Project;
-use App\Modules\Project\Policies\ProjectPolicy;
 use App\Modules\Review\Models\ProductReview;
 use App\Modules\Review\Policies\ProductReviewPolicy;
 use App\Modules\RolePermission\Policies\RolePolicy;
@@ -55,8 +51,6 @@ class ModuleServiceProvider extends ServiceProvider
     protected array $policies = [
         User::class => UserPolicy::class,
         Role::class => RolePolicy::class,
-        Customer::class => CustomerPolicy::class,
-        Project::class => ProjectPolicy::class,
         HsnCode::class => HsnCodePolicy::class,
         Category::class => CategoryPolicy::class,
         Brand::class => BrandPolicy::class,
@@ -100,15 +94,12 @@ class ModuleServiceProvider extends ServiceProvider
         'Cart',
         'Catalog',
         'Checkout',
-        'Customer',
         'Dashboard',
         'Inventory',
         'Marketing',
-        'Mobile',
         'Notification',
         'Order',
         'Payment',
-        'Project',
         'Report',
         'Review',
         'RolePermission',
@@ -125,10 +116,6 @@ class ModuleServiceProvider extends ServiceProvider
 
             $this->loadAdminWebRoutes("{$routes}/web.php");
             $this->loadStorefrontRoutes("{$routes}/storefront.php");
-
-            if (file_exists("{$routes}/mobile.php")) {
-                $this->loadRoutesFrom("{$routes}/mobile.php");
-            }
 
             $this->loadStaffApiRoutes("{$routes}/api.php");
             $this->loadCustomerApiRoutes("{$routes}/customer-api.php");

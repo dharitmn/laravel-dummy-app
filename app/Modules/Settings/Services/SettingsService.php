@@ -44,11 +44,19 @@ class SettingsService
     }
 
     /**
+     * Setting groups of retired features. Their rows stay in the database but are not
+     * shown or editable (the CRM projects group, decision D12).
+     */
+    public const RETIRED_GROUPS = ['projects'];
+
+    /**
      * Grouped raw models for the settings screens.
      */
     public function grouped(): Collection
     {
-        return Setting::query()->orderBy('group')->orderBy('key')->get()->groupBy('group');
+        return Setting::query()
+            ->whereNotIn('group', self::RETIRED_GROUPS)
+            ->orderBy('group')->orderBy('key')->get()->groupBy('group');
     }
 
     /**

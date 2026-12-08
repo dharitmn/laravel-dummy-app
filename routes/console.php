@@ -53,8 +53,9 @@ Artisan::command('invoices:issue-missing', function (\App\Modules\Order\Services
     $this->info($invoices->issueMissing().' invoices issued.');
 })->purpose('Issue GST invoices for shipped orders that have none');
 
-// CRM retirement (decision D1): back up the CRM data before turning a crm.* switch off.
-Artisan::command('crm:backup {directory : A folder outside the application}', function (string $directory, \App\Modules\Customer\Services\CrmArchiveService $archive) {
+// Retired CRM (decisions D1, D12): the CRM tables are kept. These commands use the query
+// builder only, so they work without the removed CRM code.
+Artisan::command('crm:backup {directory : A folder outside the application}', function (string $directory, \App\Modules\Shared\Services\CrmArchiveService $archive) {
     try {
         $result = $archive->backup($directory);
     } catch (\InvalidArgumentException $e) {
@@ -72,7 +73,7 @@ Artisan::command('crm:backup {directory : A folder outside the application}', fu
     return 0;
 })->purpose('Back up the CRM tables and CRM log rows to a JSON file');
 
-Artisan::command('crm:restore {file}', function (string $file, \App\Modules\Customer\Services\CrmArchiveService $archive) {
+Artisan::command('crm:restore {file}', function (string $file, \App\Modules\Shared\Services\CrmArchiveService $archive) {
     try {
         $added = $archive->restore($file);
     } catch (\InvalidArgumentException $e) {

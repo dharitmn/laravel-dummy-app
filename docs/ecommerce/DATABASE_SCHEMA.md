@@ -28,12 +28,13 @@ Rules for every migration:
 | email | string | unique |
 | phone | string(30) | nullable |
 | avatar_path | string | nullable |
-| fcm_token | string(512) | nullable, push token |
+| fcm_token | string(512) | nullable, push token of the retired staff app; nothing writes it since Phase 7 (D12), kept |
 | is_active | boolean | default true, indexed |
 | email_verified_at, password, remember_token | | |
 | timestamps, deleted_at | | soft deletes |
 
-**customers** — CRM leads and accounts, not shoppers. Being retired, data preserved (D1).
+**customers** — CRM leads and accounts, not shoppers. The CRM code was removed in Phase 7
+(D12); the table and its rows are kept, read only through `crm:backup` / `crm:restore`.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -49,7 +50,7 @@ Rules for every migration:
 | created_by | FK users | nullable, null on delete |
 | timestamps, deleted_at | | soft deletes; index (status, created_at) |
 
-**projects** — CRM projects. Being retired, data preserved (D1).
+**projects** — CRM projects. Code removed in Phase 7 (D12); table and rows kept.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -85,7 +86,7 @@ databases by migration `2026_12_07_100003`):
 | `app.name`, `app.timezone` | string | app name, `UTC` | |
 | `app.currency` | string | `INR` | switched from the old `USD` default (D3) |
 | `notifications.email_enabled`, `notifications.push_enabled` | boolean | on | |
-| `projects.default_priority` | string | `medium` | CRM |
+| `projects.default_priority` | string | `medium` | CRM. No longer seeded and hidden from the settings screen since Phase 7 (`SettingsService::RETIRED_GROUPS`); existing rows are kept |
 | `store.legal_name` | string | empty | seller name on invoices |
 | `store.gstin` | string | empty | seller GSTIN; validated against `config('india.gstin_pattern')` |
 | `store.state_code` | string | empty | seller GST state code from `config('india.gst_states')`; must match the GSTIN's first two digits |
@@ -630,10 +631,11 @@ logging on ProductReview (log name `reviews`).
 
 ### Relationships
 
-- User hasMany Project as `assignedProjects` (assigned_to) and `createdProjects` (created_by).
-- Customer hasMany Project; Customer belongsTo User as `creator`.
-- Project belongsTo Customer, User as `assignee`, User as `creator`.
-- Activity logging (`LogsActivity`) on User, Customer and Project.
+- The Customer and Project models and the User `assignedProjects` / `createdProjects`
+  relations were removed in Phase 7 (D12). The foreign keys in the tables stay.
+- Activity logging (`LogsActivity`) on User. Old CRM log rows keep `subject_type`
+  `App\Modules\Customer\Models\Customer` or `...\Project\Models\Project` and log names
+  `customer` / `project`.
 
 ### Seed data
 
@@ -642,7 +644,7 @@ logging on ProductReview (log name `reviews`).
   migration also runs on every phone (see `KNOWN_ISSUES.md` K3).
   Since Phase 1 it skips the admin user when running inside the NativePHP shell.
 - `database/seeders/RolePermissionSeeder.php` defines permissions for `dashboard`, `users`,
-  `roles`, `customers`, `projects`, `settings`, `activity` and the staff roles
+  `roles`, `settings`, `activity` (the CRM `customers.*` and `projects.*` until Phase 7) and the staff roles
   (`App\Modules\RolePermission\Enums\StaffRole`): super-admin and admin (all permissions),
   manager, staff, and the commerce roles product-manager, inventory-manager,
   order-manager, support, marketing. Since Phase 2 it also defines the catalog
@@ -663,7 +665,9 @@ logging on ProductReview (log name `reviews`).
   `2026_12_07_500001` grants only these. Phase 6 adds `reviews.view` and
   `reviews.moderate` (`REVIEW_PERMISSIONS`), granted to super-admin and admin (both),
   marketing (both) and support (`reviews.view`); migration `2026_12_08_600002` grants only
-  these (A21).
+  these (A21). Phase 7 migration `2026_12_08_700001` deletes the eight `customers.*` and
+  `projects.*` permissions with their role and user grants (D12, an owner-directed
+  exception to D7); its `down()` recreates them with the default grants.
 - Settings: migration `2026_12_07_300004` adds `inventory.low_stock_threshold` (integer,
   default 5) through `SettingsSeeder`, without overwriting existing values. Phase 4 adds
   no settings; it reads `store.state_code`, `tax.*` and `payments.*` (Phase 1). Values that

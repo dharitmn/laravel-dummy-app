@@ -46,7 +46,7 @@ class CatalogPermissionsTest extends TestCase
         $this->assertSame(0, HsnCode::query()->count());
     }
 
-    public function test_crm_staff_cannot_reach_the_catalog(): void
+    public function test_general_staff_cannot_reach_the_catalog(): void
     {
         $this->actingAs($this->staff());
 
@@ -61,7 +61,7 @@ class CatalogPermissionsTest extends TestCase
             ->assertSee('Catalog')->assertSee('HSN codes')->assertDontSee('>CRM<', false);
 
         $this->actingAs($this->staff())->get('/admin/dashboard')
-            ->assertDontSee('HSN codes')->assertSee('Customers');
+            ->assertDontSee('HSN codes')->assertDontSee('Customers');
     }
 
     public function test_the_phase_2_migration_only_adds_permissions(): void
@@ -69,17 +69,17 @@ class CatalogPermissionsTest extends TestCase
         $this->seedRoles();
 
         // Edits made in the roles screen before the migration runs.
-        Role::findByName('product-manager', 'web')->givePermissionTo('customers.view');
-        Role::findByName('manager', 'web')->revokePermissionTo('customers.delete');
+        Role::findByName('product-manager', 'web')->givePermissionTo('users.view');
+        Role::findByName('manager', 'web')->revokePermissionTo('activity.view');
         Role::findByName('product-manager', 'web')->revokePermissionTo('products.delete');
 
         $migration = require database_path('migrations/2026_12_07_200005_grant_catalog_permissions.php');
         $migration->up();
 
         $productManager = Role::findByName('product-manager', 'web');
-        $this->assertTrue($productManager->hasPermissionTo('customers.view'), 'an added permission was removed');
+        $this->assertTrue($productManager->hasPermissionTo('users.view'), 'an added permission was removed');
         $this->assertTrue($productManager->hasPermissionTo('products.delete'), 'the phase grant was not applied');
-        $this->assertFalse(Role::findByName('manager', 'web')->hasPermissionTo('customers.delete'), 'an unrelated role was reset');
+        $this->assertFalse(Role::findByName('manager', 'web')->hasPermissionTo('activity.view'), 'an unrelated role was reset');
     }
 
     public function test_the_seeder_never_revokes_permissions(): void

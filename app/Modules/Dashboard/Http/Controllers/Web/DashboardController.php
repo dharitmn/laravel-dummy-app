@@ -25,9 +25,8 @@ class DashboardController extends Controller
         $user = $request->user();
 
         return view('dashboard.index', [
-            'stats' => $this->dashboard->stats($user, (bool) config('crm.web_enabled')),
+            'stats' => $this->dashboard->stats($user),
             'activity' => $this->dashboard->recentActivity($user),
-            'deadlines' => $this->dashboard->upcomingDeadlines($user, withCrm: (bool) config('crm.web_enabled')),
             // Low and out-of-stock counts; null for users without inventory.view.
             'stock' => $user->can('viewAny', Inventory::class) ? $this->stockLevels->summary(Warehouse::default()) : null,
         ]);

@@ -1,19 +1,14 @@
 <?php
 
-use App\NativeComponents\Home;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Native (NativePHP v4) routes
+| Customer app routes (NativePHP v4)
 |--------------------------------------------------------------------------
-| Loaded by nativephp/mobile itself, and only inside the native runtime,
-| in tests, or under native:* commands. Keep Route::native() here.
-|
-| The Blade mobile screens stay in app/Modules/Mobile/routes/mobile.php,
-| which ModuleServiceProvider loads on every request. The native route
-| below is parked: with NATIVEPHP_BOOT_MODE=web the shell boots into the
-| WebView directly, because 4.5.2 cannot render a URL-based <webview>.
+| Loaded by nativephp/mobile itself, and only inside the native runtime, in
+| tests, or under native:* commands, so these screens are never served by the
+| web server. The staff app that used to live under /mobile was retired in
+| Phase 7 (decision D12; Git tag staff-mobile-app-final). The customer app
+| screens are added here once decision D13 is answered.
 */
-
-Route::native('/home', Home::class);

@@ -37,16 +37,4 @@ class ProfileController extends Controller
 
         return $this->success(null, 'Password changed.');
     }
-
-    /**
-     * Store the device push token reported by the mobile app.
-     */
-    public function updateFcmToken(\Illuminate\Http\Request $request): JsonResponse
-    {
-        $request->validate(['token' => ['required', 'string', 'max:512']]);
-
-        $request->user()->forceFill(['fcm_token' => $request->string('token')])->saveQuietly();
-
-        return $this->success(null, 'Push token stored.');
-    }
 }

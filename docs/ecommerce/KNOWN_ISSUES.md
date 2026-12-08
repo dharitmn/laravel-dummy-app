@@ -10,7 +10,8 @@ reset seeded roles; decided by D7 and fixed in Phase 2), **K18** (shopper passwo
 not wired; built in Phase 4.1 with its own notification and `shop.password_reset_url`),
 **K30** (no coupon or banner admin screens; built in Phase 5.3 and 5.4), **K33** (no order
 admin screen; built in Phase 5.1), **K34** (rule refusals logged as errors; fixed in Phase
-5.8).
+5.8), **K44** (`/` in the NativePHP shell opened the staff app; the redirect was removed with
+the staff app in Phase 7, D12).
 
 ## Security
 
@@ -24,8 +25,10 @@ Fix: after every staff phone runs a build from Phase 1 or later, delete the old 
 **K2. The mobile bundle contains the whole codebase.**
 Server secrets are now stripped from the bundled `.env` (Phase 1.8: passwords, tokens,
 payment keys, mail username). Admin-only PHP code and views are still inside the app
-bundle, though they cannot reach server data without a staff token.
-Fix: Phase 7 reviews `cleanup_exclude_files` for admin modules.
+bundle, though they cannot reach server data without a staff token. Phase 7 removed the
+staff app and the CRM code, but the admin modules are still bundled.
+Fix: review `cleanup_exclude_files` for admin modules once the customer app's screens are
+chosen (D13), since a WebView app needs the storefront views and services on the phone.
 
 **K4. Trusted proxies are set to `*`.**
 `bootstrap/app.php` trusts every proxy for local tunnel testing. In production this lets
@@ -56,12 +59,14 @@ crashed the app this way (`gethostname()` is missing on Android PHP); it is now 
 **K8. `<webview>` cannot load a URL.**
 The EDGE `<webview>` element only accepts inline HTML, so native and web screens cannot
 be mixed inside one screen. The app boots in WebView mode (`NATIVEPHP_BOOT_MODE=web`);
-the `/home` native route is parked.
+the parked `/home` native route was removed in Phase 7. Core 4.6.1 also has no on-device
+renderer for most EDGE elements without the `nativephp/native-ui` plugin (D13).
 
 **K9. Premium plugins are not installed.**
 Biometrics, push notifications, geolocation and secure storage facades exist in core but
-do nothing without paid plugins. Their calls in `app/Livewire/Mobile/DeviceSettings.php`
-are wrapped in `rescue()` and silently fail. The purchase is deferred (D5). Until then the
+do nothing without paid plugins. Their calls return null or false without an error (the
+staff app's device settings screen that used them was removed in Phase 7). The purchase is
+deferred (D5). Until then the
 customer app keeps its token in the on-device session, which is acceptable for testing
 only: secure storage is a release gate in Phase 8.
 
@@ -238,8 +243,21 @@ checkout reloads the page with a new server quote, and cart changes post a form.
 the API services and works without JavaScript except for Razorpay Checkout. Livewire
 components can be added later on the same services if smoother updates are wanted.
 
-**K44. `/` inside the NativePHP shell still opens the staff app.**
-`CatalogController::home` redirects to `/mobile/dashboard` when `NATIVEPHP_PLATFORM` is
-set, so the staff mobile app keeps working until it is replaced in Phase 7 (D4). Remove the
-redirect with the staff screens.
+## Customer mobile app (Phase 7)
+
+**K45. The customer app has no screens yet.**
+Phase 7 removed the staff app (D12). Until decision D13 (WebView app or native screens,
+and token storage) is answered, the NativePHP shell opens the storefront home `/` inside
+the phone's own copy of the app, which has no products of its own. Do not ship a build
+until the customer app is built.
+
+**K46. Local `.env` files may still point the shell at the staff app.**
+A development `.env` created before Phase 7 has `NATIVEPHP_START_URL=/mobile/dashboard`,
+which now answers 404 on the phone. Set it to `/` (as in `.env.example`) before the next
+`native:run`.
+
+**K47. Old CRM rows in the activity log.**
+The dashboard's recent activity can still list old CRM changes, shown as "(customer)" or
+"(project)", with no link. The rows are kept on purpose (D12). They age out of the list as
+new activity is logged.
 

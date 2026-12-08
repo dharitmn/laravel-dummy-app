@@ -2,29 +2,28 @@
 
 Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blocked.
 Only tick an item when the code exists, tests pass and the docs describe it.
-Decision references (D1–D11, A1–A21) point to `DECISIONS.md`.
+Decision references (D1–D13, A1–A21) point to `DECISIONS.md`.
 
-Last updated: 2026-12-08 (Phase 6 merged through pull request #7; Phase 7 waits for the
-owner's go-ahead).
+Last updated: 2026-12-08 (Phase 7 started on `feature/ecommerce-phase-7`: staff app and
+CRM code retired, D12; the customer app waits for decision D13).
 
 ## Test suites
 
 | Suite | Command | Status 2026-12-08 |
 | --- | --- | --- |
-| Main (SQLite in memory) | `php artisan test` | 406 passed (merged `master`) |
-| MySQL (database `dummy_testing`) | `composer test-mysql` | 13 passed |
+| Main (SQLite in memory) | `php artisan test` | 398 passed (`feature/ecommerce-phase-7`, after 7.2) |
+| MySQL (database `dummy_testing`) | `composer test-mysql` | 13 passed (runs migration `700001` on MySQL) |
 
 ## Existing functionality (pre-transformation, working)
 
 - [x] Staff web login, logout, password reset, email verification
-- [x] Dashboard with CRM statistics, recent activity, upcoming deadlines
-- [x] CRM customers: list, search, status filter, create, edit, soft delete (retirement switch built in Phase 5, D1)
-- [x] CRM projects: list, filters, create, edit, delete, assignee notification (retirement switch built in Phase 5, D1)
+- [x] Dashboard with recent activity (the CRM statistics and deadlines were removed in Phase 7, D12)
+- Retired in Phase 7 (D12, tag `staff-mobile-app-final`): CRM customers and projects (screens, API, permissions; tables and rows kept, `crm:backup` / `crm:restore` still work)
 - [x] Staff users and roles management, permission matrix
 - [x] Notifications (database + mail), header bell
 - [x] Settings (typed key/value)
 - [x] Staff REST API (under `/api/v1/admin`; the legacy `/api/v1` mount was removed in Phase 4.1)
-- [x] Staff mobile app (NativePHP 4.6.1, WebView boot mode), camera avatar (to be replaced, D4)
+- Retired in Phase 7 (D12): the staff mobile app (NativePHP 4.6.1, WebView screens under `/mobile/*`) and its push-token endpoint
 - [x] Laravel Telescope for local development (never registered inside the mobile shell)
 
 ## Phase 0 — Housekeeping and continuity system  `[x] complete 2026-12-07`
@@ -308,9 +307,19 @@ forms); the app's native screens (Phase 7).
 
 ## Phase 7 — Customer mobile app
 
-- [ ] Tag `staff-mobile-app-final`; remove staff `/mobile/*` screens; `crm.api_enabled=false` (D1, D4)
-- [ ] Native EDGE screens: splash, onboarding, auth, home, catalog, product, cart,
-      checkout, orders, profile
+- [x] 7.0 Audit of the staff app, CRM and NativePHP 4.6.1 core; decisions D12 (approved)
+      and D13 (pending) recorded (2026-12-08)
+- [x] 7.1 Tag `staff-mobile-app-final` (`d576216`, pushed); staff app removed: Mobile module,
+      `/mobile/*` screens and views, mobile layout, parked native home, `mobile.auth`
+      alias, shell redirect from `/` (K44), `POST /api/v1/admin/profile/fcm-token`
+      (2026-12-08)
+- [x] 7.2 CRM retired (D12): Customer and Project modules, CRM Livewire tables and views,
+      sidebar group, dashboard CRM figures (web and staff API), `crm` switch,
+      project notification, factories, demo seeding; permissions deleted by migration
+      `700001`; tables and rows kept; `CrmArchiveService` moved to Shared (2026-12-08)
+- [!] Customer app screens, token storage: blocked on decision D13 (owner)
+- [ ] Customer app screens (WebView or native, D13): splash, onboarding, auth, home, catalog, product, cart,
+      wishlist, addresses, checkout (Razorpay, COD), orders and tracking, profile
 - [ ] Offline cart and product cache on device; connectivity handling; deep links
 - [ ] Review bundle exclusions for admin code (K2)
 - [ ] Written evaluation of the secure storage, push and biometrics plugins (D5)

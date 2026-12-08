@@ -13,7 +13,6 @@ use App\Modules\Marketing\Services\BannerService;
 use App\Modules\Review\Http\Resources\ReviewResource;
 use App\Modules\Review\Services\ReviewService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
@@ -32,13 +31,8 @@ class CatalogController extends Controller
     {
     }
 
-    public function home(Request $request, BannerService $banners): View|RedirectResponse
+    public function home(Request $request, BannerService $banners): View
     {
-        // Inside the NativePHP shell the root still opens the mobile app until Phase 7.
-        if (! empty($_SERVER['NATIVEPHP_PLATFORM']) || ! empty(getenv('NATIVEPHP_PLATFORM'))) {
-            return redirect()->route('mobile.dashboard');
-        }
-
         return view('shop.catalog.home', [
             'banners' => $banners->live(),
             'categories' => $this->catalog->categoryTree(),

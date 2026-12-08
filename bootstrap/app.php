@@ -29,13 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         // Guests go to the sign-in page of the area they asked for (decision D10): the
-        // staff mobile screens, the admin portal (/admin) or the storefront.
+        // admin portal (/admin) or the storefront.
         $middleware->redirectGuestsTo(function (Request $request) {
-            return match (true) {
-                $request->is('mobile*') => route('mobile.login'),
-                $request->is('admin', 'admin/*') => route('login'),
-                default => route('shop.login'),
-            };
+            return $request->is('admin', 'admin/*') ? route('login') : route('shop.login');
         });
 
         // Signed-in users who open a sign-in page go to the home of that area.
@@ -47,9 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
-            'mobile.auth' => \App\Modules\Mobile\Http\Middleware\EnsureMobileAuthenticated::class,
             'audience' => \App\Modules\Shared\Http\Middleware\EnsureTokenAudience::class,
-            'crm' => \App\Modules\Shared\Http\Middleware\EnsureCrmEnabled::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

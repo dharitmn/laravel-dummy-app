@@ -80,11 +80,7 @@ rate limiter (the `api` middleware group only substitutes route bindings).
 | POST | /auth/forgot-password | auth.forgot-password | sends a staff reset link |
 | POST | /auth/logout | auth.logout | revokes the current token |
 | GET | /auth/me | auth.me | current user with roles and permissions |
-| GET | /dashboard | dashboard | `dashboard.view`. Returns `stats`, `recent_activity`, `upcoming_deadlines`. CRM numbers in `stats` are `null`, `projects_by_status` is empty and `upcoming_deadlines` is `[]` for users without `customers.view` / `projects.view` (since Phase 2), or for everyone when `crm.api_enabled` is false (Phase 5). `stats.commerce` (Phase 5) is `orders_today`, `sales_today`, `to_fulfil`, `awaiting_payment`, `failed_refunds` for users with `orders.view`, otherwise `null` |
-| GET, POST | /customers | customers.index / store | CRM. `customers.view` / `customers.create`. Query: search, status, per_page. 404 when `crm.api_enabled` is false (all CRM routes) |
-| GET, PUT/PATCH, DELETE | /customers/{uuid} | customers.show / update / destroy | CRM. `customers.*`. Soft delete |
-| GET, POST | /projects | projects.index / store | CRM. `projects.view` / `projects.create`. Query: search, status, priority, customer, mine |
-| GET, PUT/PATCH, DELETE | /projects/{uuid} | projects.show / update / destroy | CRM. Staff may update only assigned projects |
+| GET | /dashboard | dashboard | `dashboard.view`. Returns `stats` and `recent_activity`. `stats.users_total` is the staff count for users with `users.view`, otherwise `null`; `stats.commerce` (Phase 5) is `orders_today`, `sales_today`, `to_fulfil`, `awaiting_payment`, `failed_refunds` for users with `orders.view`, otherwise `null`. Since Phase 7 (D12) the CRM keys (`customers_*`, `projects_*`, `my_open_projects`) and `upcoming_deadlines` are no longer returned |
 | GET | /notifications | notifications.index | own notifications |
 | GET | /notifications/unread-count | notifications.unread-count | |
 | PATCH | /notifications/{id}/read | notifications.read | |
@@ -105,7 +101,6 @@ rate limiter (the `api` middleware group only substitutes route bindings).
 | GET, PUT/PATCH, DELETE | /users/{user} | users.show / update / destroy | cannot delete self; only a super-admin may edit or delete a super-admin |
 | POST | /profile | profile.update | own staff profile (multipart avatar) |
 | PUT | /profile/password | profile.password | |
-| POST | /profile/fcm-token | profile.fcm-token | stores device push token |
 | GET, PUT | /settings | settings.index / update | `settings.view` / `settings.update`. Store, tax and payment keys are validated (GSTIN format, state code, non-negative numbers); `inventory.low_stock_threshold` must be a whole number from 0 (Phase 3); `store.address` max 500, `invoice.prefix` 1–4 capital letters or digits (uppercased first), `tax.shipping_sac_code` 4–8 digits (Phase 5) |
 
 ### Staff orders (Phase 4, `StaffOrderController`)
@@ -197,9 +192,20 @@ The admin screen `/reports/sales` shows the same data and downloads two CSV file
   (`reviews.view`), with `POST /admin/reviews/{uuid}/approve` and `/reject`
   (`reviews.moderate`, optional `note` up to 255 characters).
 
-The CRM endpoints (`customers`, `projects`) answer 404 once `CRM_API_ENABLED=false`
-(middleware `crm:api`, decision D1). Back the data up first with `php artisan crm:backup`;
-see `NEXT_STEPS.md`.
+### Retired in Phase 7 (decision D12)
+
+These staff endpoints were removed and now answer 404:
+
+| Method | Path (after `/api/v1/admin`) | Was |
+| --- | --- | --- |
+| GET, POST | /customers | CRM customer list and create |
+| GET, PUT/PATCH, DELETE | /customers/{uuid} | CRM customer read, update, soft delete |
+| GET, POST | /projects | CRM project list and create |
+| GET, PUT/PATCH, DELETE | /projects/{uuid} | CRM project read, update, soft delete |
+| POST | /profile/fcm-token | staff app push token (the `users.fcm_token` column is kept) |
+
+The staff app's web screens under `/mobile/*` were removed too. The CRM tables and rows are
+kept; `php artisan crm:backup` and `crm:restore` still work on them.
 
 ## Part 2 — Shopper API
 

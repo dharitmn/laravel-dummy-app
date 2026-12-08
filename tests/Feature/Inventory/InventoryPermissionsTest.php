@@ -61,12 +61,12 @@ class InventoryPermissionsTest extends TestCase
         $this->assertSame(1, StockMovement::query()->count());
     }
 
-    public function test_inventory_managers_cannot_reach_the_catalog_or_crm(): void
+    public function test_inventory_managers_cannot_reach_the_catalog_or_users(): void
     {
         $this->actingAs($this->inventoryManager());
 
         $this->get('/admin/products')->assertForbidden();
-        $this->get('/admin/customers')->assertForbidden();
+        $this->get('/admin/users')->assertForbidden();
     }
 
     public function test_the_sidebar_shows_the_inventory_group_only_to_inventory_users(): void
@@ -82,7 +82,7 @@ class InventoryPermissionsTest extends TestCase
         $this->seedRoles();
 
         // Edits made in the roles screen before the migration runs.
-        Role::findByName('inventory-manager', 'web')->givePermissionTo('customers.view');
+        Role::findByName('inventory-manager', 'web')->givePermissionTo('users.view');
         Role::findByName('inventory-manager', 'web')->revokePermissionTo('inventory.adjust');
         Role::findByName('product-manager', 'web')->revokePermissionTo('products.delete');
 
@@ -90,7 +90,7 @@ class InventoryPermissionsTest extends TestCase
         $migration->up();
 
         $inventoryManager = Role::findByName('inventory-manager', 'web');
-        $this->assertTrue($inventoryManager->hasPermissionTo('customers.view'), 'an added permission was removed');
+        $this->assertTrue($inventoryManager->hasPermissionTo('users.view'), 'an added permission was removed');
         $this->assertTrue($inventoryManager->hasPermissionTo('inventory.adjust'), 'the phase grant was not applied');
         $this->assertFalse(Role::findByName('product-manager', 'web')->hasPermissionTo('products.delete'), 'a Phase 2 permission was re-granted');
     }

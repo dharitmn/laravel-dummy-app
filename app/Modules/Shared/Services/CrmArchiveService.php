@@ -2,18 +2,15 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Customer\Services;
+namespace App\Modules\Shared\Services;
 
-use App\Modules\Customer\Models\Customer;
-use App\Modules\Notification\Notifications\ProjectAssignedNotification;
-use App\Modules\Project\Models\Project;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Backup and restore of the CRM data before a CRM retirement step (decision D1): the
+ * Backup and restore of the retired CRM data (decisions D1 and D12): the
  * customers and projects tables, and the CRM rows of activity_log and notifications.
  *
  * The backup is one JSON file with every row as stored, written outside the application
@@ -24,6 +21,20 @@ use RuntimeException;
 class CrmArchiveService
 {
     public const FORMAT = 'crm-backup-v1';
+
+    /**
+     * The class names the retired CRM code stored in activity_log.subject_type and
+     * notifications.type. The classes were removed in Phase 7 (decision D12); the rows
+     * keep these strings, so they are matched as plain text.
+     */
+    public const CRM_SUBJECT_TYPES = [
+        'App\Modules\Customer\Models\Customer',
+        'App\Modules\Project\Models\Project',
+    ];
+
+    public const CRM_NOTIFICATION_TYPES = [
+        'App\Modules\Notification\Notifications\ProjectAssignedNotification',
+    ];
 
     /**
      * Writes the backup into $directory and returns the file path and row counts.
@@ -97,14 +108,12 @@ class CrmArchiveService
      */
     private function queries(): array
     {
-        $crmModels = [Customer::class, Project::class];
-
         return [
             'customers' => DB::table('customers'),
             'projects' => DB::table('projects'),
             'activity_log' => DB::table(config('activitylog.table_name', 'activity_log'))
-                ->where(fn (Builder $query) => $query->whereIn('log_name', ['customer', 'project'])->orWhereIn('subject_type', $crmModels)),
-            'notifications' => DB::table('notifications')->whereIn('type', [ProjectAssignedNotification::class]),
+                ->where(fn (Builder $query) => $query->whereIn('log_name', ['customer', 'project'])->orWhereIn('subject_type', self::CRM_SUBJECT_TYPES)),
+            'notifications' => DB::table('notifications')->whereIn('type', self::CRM_NOTIFICATION_TYPES),
         ];
     }
 

@@ -4,6 +4,38 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-08 — Phase 7.0–7.2: staff app and CRM retired (branch `feature/ecommerce-phase-7`)
+
+- **Audit.** Read the staff app, the CRM modules and every dependency on them, and
+  NativePHP 4.6.1 core: most EDGE elements have no on-device renderer without the
+  `nativephp/native-ui` plugin, and SecureStorage, Network and Browser do nothing in core.
+  Recorded D12 (approved by the owner's Phase 7 brief) and D13 (pending: WebView or
+  native screens for the customer app, and token storage).
+- **Tag** `staff-mobile-app-final` on `d576216`, pushed.
+- **7.1 staff app removed:** Mobile module (controllers, `mobile.auth` middleware,
+  `ApiClient`, routes), `app/Livewire/Mobile`, `resources/views/mobile`, the mobile layout,
+  `app/NativeComponents/Home.php` and its view, the shell redirect from `/` (K44 removed),
+  `POST /api/v1/admin/profile/fcm-token`. Root `routes/mobile.php` is now an empty file
+  for the customer app; `.env.example` starts the shell at `/`.
+- **7.2 CRM retired:** Customer and Project modules, `CustomersTable`, `ProjectsTable` and
+  their views, CRM views, sidebar group, dashboard CRM figures and deadlines (web and staff
+  API), `ProjectAssignedNotification`, `EnsureCrmEnabled`, `config/crm.php`, the CRM
+  factories and demo seeding, the `User` project relations, the `/customers` and
+  `/projects` bookmark redirects. Migration `2026_12_08_700001` deletes the `customers.*`
+  and `projects.*` permissions (D12 exception to D7). `CrmArchiveService` moved to
+  `Shared\Services` and matches the old class names as text; `crm:backup` and
+  `crm:restore` work. The `projects` settings group is hidden. Tables and rows are kept.
+- **Tests:** removed `CustomerApiTest` and `ProjectApiTest`; rewrote `CrmRetirementTest`
+  (routes and endpoints gone, permissions deleted and restored by the migration, tables
+  kept, backup and restore) and `DashboardVisibilityTest`; four permission and audience
+  tests now use non-CRM permissions and endpoints. Main suite 398 passed; MySQL suite
+  13 passed.
+- Docs: D12 details, ARCHITECTURE, API_DOCUMENTATION (retired endpoints, dashboard
+  response), DATABASE_SCHEMA, KNOWN_ISSUES (K2, K8, K9 updated; K44 removed; K45–K47
+  added), IMPLEMENTATION_STATUS, NEXT_STEPS, root CHANGELOG.
+- Not done: the customer app (blocked on D13). The local dev database has not run
+  migration `700001`.
+
 ## 2026-12-08 — Phase 6 merged (branch `docs/phase-6-merged`)
 
 - Phase 6 merged into `master` through pull request #7 (merge commit `d576216`); the merged

@@ -31,23 +31,21 @@ app/
 │   ├── Dashboard/             # Stats service + web/API controllers
 │   ├── User/                  # User CRUD, profile management
 │   ├── RolePermission/        # Role CRUD + permission matrix
-│   ├── Customer/              # Customer CRUD (model, repo, service, policy, requests, resources)
-│   ├── Project/               # Project CRUD + assignment notifications
-│   ├── Notification/          # Database notifications (web + API + mobile)
+│   ├── Notification/          # Database notifications (web + API)
 │   ├── Settings/              # Cached key/value settings store
-│   └── Mobile/                # NativePHP presentation layer (routes + controllers)
+│   └── ...                    # e-commerce modules: Account, Catalog, Inventory, Cart, Checkout, Order, Payment, ... (see docs/ecommerce/ARCHITECTURE.md)
 └── Providers/
     ├── AppServiceProvider.php    # Rate limiters, password policy
     └── ModuleServiceProvider.php # Loads module routes, registers policies
 ```
 
-Every module owns its **Models, Migrations, Controllers (Web/Api), Service, Repository, Form Requests, Policies, Routes and Resources**. Web views live in `resources/views/<module>`, mobile views in `resources/views/mobile`.
+Every module owns its **Models, Migrations, Controllers (Web/Api), Service, Repository, Form Requests, Policies, Routes and Resources**. Web views live in `resources/views/<module>`, storefront views in `resources/views/shop`. The CRM (Customer, Project) and the staff mobile app were removed in Phase 7; the Git tag `staff-mobile-app-final` keeps them, and the CRM tables are kept.
 
 **Conventions**
 
 - API clients (mobile) reference records by immutable **UUID**; the web uses ids internally.
 - All API responses use one envelope: `{ success, message, data, meta?, errors? }` (see `ApiResponses` trait).
-- All authorization goes through policies backed by `resource.action` permission names (`customers.create`, …).
+- All authorization goes through policies backed by `resource.action` permission names (`orders.view`, …).
 - Every CRUD write, auth event and settings change is recorded via activitylog.
 
 ## Getting started
@@ -85,7 +83,7 @@ php artisan test        # main suite, SQLite in memory
 composer test-mysql     # locking/concurrency suite on MySQL (database dummy_testing)
 ```
 
-The main suite (406 tests on 2026-12-08) covers staff and shopper auth, token audiences, staff roles, the catalog, inventory, cart, checkout, payments through a fake gateway, orders, invoices, reports, the storefront pages, product reviews and the CRM screens. The current count is kept in `docs/ecommerce/IMPLEMENTATION_STATUS.md`. The MySQL suite needs an empty database named `dummy_testing`; it refuses to run against any database whose name does not end in `_testing`.
+The main suite (398 tests on 2026-12-08, Phase 7) covers staff and shopper auth, token audiences, staff roles, the catalog, inventory, cart, checkout, payments through a fake gateway, orders, invoices, reports, the storefront pages, product reviews and the CRM retirement (backup and restore). The current count is kept in `docs/ecommerce/IMPLEMENTATION_STATUS.md`. The MySQL suite needs an empty database named `dummy_testing`; it refuses to run against any database whose name does not end in `_testing`.
 
 ## API overview (Sanctum bearer token)
 
@@ -98,19 +96,12 @@ Staff endpoints live under **`/api/v1/admin`** and need a token with the `staff`
 | `GET /dashboard` | stats, recent activity, upcoming deadlines |
 | `apiResource /users` + `POST /profile`, `PUT /profile/password` | |
 | `apiResource /roles` + `GET /permissions` | |
-| `apiResource /customers` | `?search=&status=&per_page=` — UUID identifiers |
-| `apiResource /projects` | `?search=&status=&priority=&customer=<uuid>&mine=1` |
 | `GET/PATCH/POST/DELETE /notifications…` | list, unread-count, read, read-all, delete |
 | `GET/PUT /settings` | permission-gated |
 
 ## Mobile app (NativePHP)
 
-The mobile UI lives under `/mobile/*` with screens for login, dashboard, customers, projects, notifications, profile and settings. The app authenticates against the central API (Sanctum device token) and reads/writes all data through it, so the app and the web portal share one database — set `APP_URL` in `.env` before building (it is baked into the APK as the API base URL). Device integrations use NativePHP facades with graceful browser fallbacks:
-
-- **Camera** → avatar capture (`Camera::getPhoto()` + `OnNative(PhotoTaken)`)
-- **Geolocation** → current position on Settings
-- **Biometrics** → app-lock toggle persisted in `SecureStorage`
-- **Push** → `PushNotifications::enroll()`, FCM token stored on the user (`users.fcm_token`)
+The staff mobile app (screens under `/mobile/*`) was removed in Phase 7 (decision D12; Git tag `staff-mobile-app-final`). It is being replaced by a customer shopping app that calls the shopper API `/api/v1` from the phone. How its screens are built and where it keeps its token is pending decision D13 (`docs/ecommerce/DECISIONS.md`); until then the shell opens `/` and the app has no screens of its own. The phone reaches the server through `MOBILE_API_BASE_URL` (set it in `.env` before building; it is baked into the app).
 
 ### Exposing the API with ngrok
 
@@ -144,7 +135,7 @@ The phone cannot reach `http://dummy.test`, so during development the portal is 
    ngrok http --host-header=dummy.test --url=<name>.ngrok-free.app 80
    ```
 
-Notes: `ApiClient` already sends the `ngrok-skip-browser-warning` header, so the free-tier interstitial does not block API calls. If the mobile login shows "Could not reach the server", the tunnel is down or the URL has rotated.
+Note: API calls from the app should send the `ngrok-skip-browser-warning` header so the free-tier interstitial does not block them.
 
 ### Building the app
 
@@ -159,7 +150,7 @@ php artisan native:release       # bump version for store builds
 
 App identity is set in `.env` (`NATIVEPHP_APP_ID`, `NATIVEPHP_APP_VERSION`, `NATIVEPHP_DEEPLINK_SCHEME`).
 
-The app boots in WebView mode: `NATIVEPHP_BOOT_MODE=web` makes the v4 shell load `NATIVEPHP_START_URL` (`/mobile/dashboard`) directly in the WebView, so the Blade screens under `/mobile/*` remain the mobile UI. Keep it that way until screens are converted to native EDGE components: nativephp/mobile 4.5.2 cannot render a URL-based `<webview>` native element, so a `Route::native()` screen wrapping the web app shows nothing on device.
+The app boots in WebView mode: `NATIVEPHP_BOOT_MODE=web` makes the v4 shell load `NATIVEPHP_START_URL` (`/` since Phase 7) directly in the WebView. nativephp/mobile 4.6.1 core cannot draw most native EDGE elements without the `nativephp/native-ui` plugin and cannot render a URL-based `<webview>` element (see decision D13 and `docs/ecommerce/KNOWN_ISSUES.md` K8).
 
 Debug builds (`native:run android`, the default) bundle `require-dev` packages too; only release builds use `composer install --no-dev`. Any dev-only package with runtime hooks, such as Telescope, must therefore be guarded so it never registers inside the native shell (see `AppServiceProvider::register()`).
 
@@ -218,7 +209,7 @@ gradlew.bat assembleDebug --no-daemon --stacktrace
 1. Server: PHP 8.3+ (with `pdo_mysql`, `intl`, `gd`), MySQL 8, nginx/Apache, Node 20+ for the asset build.
 2. `composer install --no-dev --optimize-autoloader`
 3. `npm ci && npm run build`
-4. Production `.env`: `APP_ENV=production`, `APP_DEBUG=false`, real `MAIL_*`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `SHOP_PAYMENT_GATEWAY=razorpay`; `SHOP_TIMEZONE` if the store is not on India time; `CRM_WEB_ENABLED` / `CRM_API_ENABLED` (see `docs/ecommerce/NEXT_STEPS.md` before turning either off); consider `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`.
+4. Production `.env`: `APP_ENV=production`, `APP_DEBUG=false`, real `MAIL_*`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `SHOP_PAYMENT_GATEWAY=razorpay`; `SHOP_TIMEZONE` if the store is not on India time; consider `CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`.
 5. `php artisan migrate --force && php artisan storage:link`
 6. `php artisan config:cache route:cache view:cache event:cache` (run each)
 7. Run `php artisan queue:work` under a supervisor; add `php artisan schedule:run` to cron.

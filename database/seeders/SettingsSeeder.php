@@ -18,7 +18,6 @@ class SettingsSeeder extends Seeder
         ['key' => 'app.currency', 'value' => 'INR', 'group' => 'general', 'type' => 'string'],
         ['key' => 'notifications.email_enabled', 'value' => '1', 'group' => 'notifications', 'type' => 'boolean'],
         ['key' => 'notifications.push_enabled', 'value' => '1', 'group' => 'notifications', 'type' => 'boolean'],
-        ['key' => 'projects.default_priority', 'value' => 'medium', 'group' => 'projects', 'type' => 'string'],
 
         // Seller identity for GST invoices and the intra/inter-state decision.
         ['key' => 'store.legal_name', 'value' => '', 'group' => 'store', 'type' => 'string'],

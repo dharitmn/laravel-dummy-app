@@ -23,7 +23,7 @@ class AudienceSeparationTest extends TestCase
         $plain = $shopper->createToken('pixel-9', ['shopper'])->plainTextToken;
 
         $this->withToken($plain)->getJson('/api/v1/admin/auth/me')->assertForbidden();
-        $this->withToken($plain)->getJson('/api/v1/admin/customers')->assertForbidden();
+        $this->withToken($plain)->getJson('/api/v1/admin/orders')->assertForbidden();
         $this->withToken($plain)->getJson('/api/v1/admin/users')->assertForbidden();
     }
 
