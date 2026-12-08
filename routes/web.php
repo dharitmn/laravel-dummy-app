@@ -18,6 +18,8 @@ Route::get('admin', function () {
 // segment (/catalog/products -> /admin/products).
 Route::get('{section}/{rest?}', function (Request $request, string $section, ?string $rest = null) {
     $path = $section === 'catalog' ? (string) $rest : trim($section.'/'.$rest, '/');
+    // The shopper screens are called customers in the admin.
+    $path = (string) preg_replace('#^shoppers(?=/|$)#', 'customers', $path);
     $query = $request->getQueryString();
 
     return redirect('/admin/'.$path.($query ? '?'.$query : ''), 301);

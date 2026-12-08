@@ -4,7 +4,7 @@
 @endphp
 <x-app-layout :title="$shopper->name">
     <div class="mb-4 flex flex-wrap items-center gap-3">
-        <a href="{{ route('shoppers.index') }}" class="text-sm text-gray-500 hover:text-indigo-600 dark:text-gray-400">← Shoppers</a>
+        <a href="{{ route('shoppers.index') }}" class="text-sm text-gray-500 hover:text-indigo-600 dark:text-gray-400">← Customers</a>
         <x-badge :color="$shopper->is_active ? 'green' : 'gray'">{{ $shopper->is_active ? 'Active' : 'Inactive' }}</x-badge>
         @if ($shopper->trashed())
             <x-badge color="red">Deleted account</x-badge>

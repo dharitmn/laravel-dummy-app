@@ -1,7 +1,7 @@
 <x-app-layout title="Shipping methods">
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p class="max-w-2xl text-sm text-gray-600 dark:text-gray-400">
-            Shoppers choose one of the active methods at checkout. Charges are flat per order, optionally free above an order value.
+            Customers choose one of the active methods at checkout. Charges are flat per order, optionally free above an order value.
         </p>
         @can('create', \App\Modules\Shipping\Models\ShippingMethod::class)
             <a href="{{ route('shipping-methods.create') }}"><x-button type="button">New shipping method</x-button></a>

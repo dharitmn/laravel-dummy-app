@@ -2,7 +2,7 @@
 
 Legend: `[x]` done and verified, `[~]` in progress, `[ ]` not started, `[!]` blocked.
 Only tick an item when the code exists, tests pass and the docs describe it.
-Decision references (D1–D13, A1–A21) point to `DECISIONS.md`.
+Decision references (D1–D14, A1–A21) point to `DECISIONS.md`.
 
 Last updated: 2026-12-08 (Phase 7 on `feature/ecommerce-phase-7`: staff app and CRM code
 retired, D12; customer WebView app built, D13; device check outstanding, K45).
@@ -11,7 +11,7 @@ retired, D12; customer WebView app built, D13; device check outstanding, K45).
 
 | Suite | Command | Status 2026-12-08 |
 | --- | --- | --- |
-| Main (SQLite in memory) | `php artisan test` | 414 passed (`feature/ecommerce-phase-7`, after 7.3) |
+| Main (SQLite in memory) | `php artisan test` | 415 passed (`feature/ecommerce-phase-7`, after 7.3 and the Customers rename) |
 | MySQL (database `dummy_testing`) | `composer test-mysql` | 13 passed (runs migration `700001` on MySQL) |
 
 ## Existing functionality (pre-transformation, working)
@@ -340,6 +340,8 @@ forms); the app's native screens (Phase 7).
 - [x] Tests: `tests/Feature/MobileApp` (16 tests against real API answers), bundle
       exclusion test; browser check of onboarding, home, listing, product and guest cart in
       a `native:jump`-style server (2026-12-08)
+- [x] Admin "Shoppers" renamed to "Customers", pages at `/admin/customers`, old addresses
+      redirect (owner request, D14) (2026-12-08)
 - [ ] 7.4 Android device check with `php artisan native:run android` (owner's terminal, K45)
 - [ ] Owner review and merge into `master`
 

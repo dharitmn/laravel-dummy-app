@@ -661,6 +661,18 @@ Android.
   name, so it does not load the removed classes. `CrmArchiveService` moved to
   `App\Modules\Shared\Services`.
 
+### D14. Staff screens call shoppers "customers" — Approved 2026-12-08 (owner)
+
+**Owner direction:** rename the admin's Shoppers screen to Customers.
+
+**Implementation approach:** admin wording says "customer" (sidebar, page titles, order
+screens, help texts, the role form's permission group). The list and detail pages moved to
+`/admin/customers`; `/admin/shoppers` and the old `/shoppers` bookmarks answer 301. Route
+names (`shoppers.*`), the permission `shoppers.view`, the `ShopperAccount` model, the
+`shopper_accounts` table and the API keep "shopper" (D2): renaming the permission would
+clash with the retired CRM `customers.*` permissions that migration `700001` restores on
+rollback (D12). The CRM `customers` table is unrelated and stays (D12).
+
 ### D13. Customer app screens and token storage — Approved 2026-12-08 (owner)
 
 Found in Phase 7 (read from `vendor/nativephp/mobile` 4.6.1):

@@ -4,20 +4,20 @@
             <x-input type="search" wire:model.live.debounce.300ms="search" placeholder="Name, email or phone…" />
         </div>
         <x-select wire:model.live="status" class="max-w-40">
-            <option value="">All shoppers</option>
+            <option value="">All customers</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
         </x-select>
     </div>
 
     @if ($shoppers->count() === 0)
-        <x-empty-state title="No shoppers found" description="Shoppers appear here when they register in the app or on the storefront." />
+        <x-empty-state title="No customers found" description="Customers appear here when they register in the app or on the website." />
     @else
         <div class="overflow-x-auto rounded-xl bg-white dark:bg-gray-800 shadow-sm ring-1 ring-gray-950/5 dark:ring-white/10">
             <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
                 <thead>
                     <tr class="text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                        <th class="px-4 py-3">Shopper</th>
+                        <th class="px-4 py-3">Customer</th>
                         <th class="px-4 py-3">Phone</th>
                         <th class="px-4 py-3 text-right">Orders</th>
                         <th class="px-4 py-3">Joined</th>

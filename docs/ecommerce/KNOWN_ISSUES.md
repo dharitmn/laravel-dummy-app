@@ -210,7 +210,7 @@ time zone for invoices, reports and admin dates is `SHOP_TIMEZONE` in `.env`
 (`config/shop.php`, default `Asia/Kolkata`). Remove or wire the setting in a later clean-up.
 
 **K38. Shoppers cannot be blocked from the admin.**
-The shopper screens are read-only. Deactivating a shopper (`is_active`) still needs the
+The Customers screens (`/admin/customers`) are read-only. Deactivating a shopper (`is_active`) still needs the
 database. Add an action with its own permission if support needs it.
 
 **K39. Invoices for orders shipped before Phase 5.**

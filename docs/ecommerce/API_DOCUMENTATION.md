@@ -187,7 +187,8 @@ The admin screen `/reports/sales` shows the same data and downloads two CSV file
   `GET /api/v1/shipping-methods`.
 - **Coupons, banners and shoppers** (Phase 5) are admin web screens only:
   `/admin/coupons`, `/admin/banners` (`coupons.*`, `banners.*`) and the read-only
-  `/admin/shoppers` (`shoppers.view`).
+  `/admin/customers` (`shoppers.view`; called "Customers" in the admin since Phase 7,
+  `/admin/shoppers` redirects there).
 - **Review moderation** (Phase 6, A21) is an admin web screen only: `/admin/reviews`
   (`reviews.view`), with `POST /admin/reviews/{uuid}/approve` and `/reject`
   (`reviews.moderate`, optional `note` up to 255 characters).

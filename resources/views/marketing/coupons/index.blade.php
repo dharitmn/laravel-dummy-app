@@ -5,7 +5,7 @@
 <x-app-layout title="Coupons">
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p class="max-w-2xl text-sm text-gray-600 dark:text-gray-400">
-            Shoppers enter a code at checkout. Discounts apply to the goods subtotal, never to shipping.
+            Customers enter a code at checkout. Discounts apply to the goods subtotal, never to shipping.
             A coupon that has been used cannot be deleted; deactivate it instead.
         </p>
         @can('create', \App\Modules\Marketing\Models\Coupon::class)

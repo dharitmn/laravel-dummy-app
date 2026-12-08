@@ -25,7 +25,7 @@
     @if ($failedRefunds->isNotEmpty())
         <div class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-700 ring-1 ring-red-600/20 dark:bg-red-500/10 dark:text-red-400">
             {{ $failedRefunds->count() === 1 ? 'A refund' : $failedRefunds->count().' refunds' }} for this order failed at the payment gateway.
-            The shopper has not been paid back. Use the refund form to try again.
+            The customer has not been paid back. Use the refund form to try again.
         </div>
     @endif
 
@@ -307,7 +307,7 @@
                 </x-card>
             @endif
 
-            <x-card title="Shopper">
+            <x-card title="Customer">
                 <div class="text-sm text-gray-700 dark:text-gray-200">
                     <div class="font-medium">{{ $order->shopper?->name ?? '—' }}</div>
                     <div>{{ $order->shopper?->email }}</div>

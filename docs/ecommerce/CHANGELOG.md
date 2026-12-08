@@ -4,6 +4,18 @@ One entry per development session, newest first. Record what changed, the commit
 test result, and anything left unfinished. Product release notes live in the root
 `CHANGELOG.md`.
 
+## 2026-12-08 — Admin "Shoppers" renamed to "Customers" (branch `feature/ecommerce-phase-7`)
+
+- Owner request, recorded as D14. Admin wording now says customer: sidebar, list and
+  detail pages, order list and order page, coupon, category, product, inventory, brand,
+  shipping and review texts and messages, role form group label.
+- The pages moved from `/admin/shoppers` to `/admin/customers` (route names unchanged);
+  `/admin/shoppers...` and `/shoppers...` answer 301 to the new address.
+- Kept: route names `shoppers.*`, permission `shoppers.view`, model, table and API names.
+- Tests: `ShopperAdminWebTest` uses the new address and checks the redirects;
+  `CrmRetirementTest` now expects `/admin/customers` to be the customer list. Main suite
+  415 passed.
+
 ## 2026-12-08 — Phase 7.3: customer app (WebView) on the shopper API (branch `feature/ecommerce-phase-7`)
 
 - **D13 answered by the owner:** WebView app; the shopper token is kept encrypted in

@@ -53,7 +53,7 @@ home `/` is in `Catalog/routes/storefront.php`. All admin paths in the table bel
 
 | Module | Responsibility |
 | --- | --- |
-| Account | `ShopperAccount` model, shopper registration and token login API (Phase 1); profile, password change and reset, address book with GST state codes (Phase 4); read-only shopper admin screens under `/shoppers` (Phase 5); `ShopperAuthService` (registration, credentials, password reset, profile and password change for API and website), storefront sign-in, registration, password reset and `/account` pages (Phase 6) |
+| Account | `ShopperAccount` model, shopper registration and token login API (Phase 1); profile, password change and reset, address book with GST state codes (Phase 4); read-only shopper admin screens, shown to staff as "Customers" under `/admin/customers` (Phase 5; renamed in Phase 7); `ShopperAuthService` (registration, credentials, password reset, profile and password change for API and website), storefront sign-in, registration, password reset and `/account` pages (Phase 6) |
 | Cart | Guest and shopper carts priced from the live catalog, guest token, merge on login (Phase 4, A19); `StorefrontCart` (the website's cart: the shopper's, or a guest token kept in the session, merged on sign-in) and the `/cart` page (Phase 6) |
 | Wishlist | Shopper wishlist (Phase 4); `/wishlist` page (Phase 6) |
 | Review | Product reviews (Phase 6, D11, A21): `ReviewService` (eligibility, submit, moderation, published list, average), customer API, product page section, admin moderation under `/reviews` |

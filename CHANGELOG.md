@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Staff order API under `/api/v1/admin/orders`: status updates with tracking, cancellation, returns and refunds; order email updates for shoppers.
 - Order and refund permissions, given to the order-manager role (and view-only to support).
 - Order administration under `/orders`: search and filters, order page with GST totals, payments, refunds and history; status changes with tracking, cancellation, returns and partial refunds.
-- Read-only shopper administration under `/shoppers`.
+- Read-only customer administration under `/admin/customers` (customers who registered on the website or in the app).
 - Coupon and home-screen banner administration under `/coupons` and `/banners`; `GET /api/v1/banners` and banners in `GET /api/v1/home`.
 - GST tax invoices, numbered `INV-2627-000001` per financial year and issued when an order ships; printable invoice for staff, a time-limited download link for shoppers, invoice endpoints in the shopper and staff APIs, and `php artisan invoices:issue-missing` for orders shipped earlier.
 - Commerce cards on the dashboard (orders and sales today, orders to fulfil, awaiting payment, failed refunds).
@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Product reviews from customers who received the product, published after staff approval; star ratings on product pages and cards; review endpoints in the customer API; review moderation under `/admin/reviews` for the marketing role (support can read).
 
 ### Changed
+- The admin's Shoppers screen is now called Customers (`/admin/customers`; old addresses redirect).
 - Upgraded to NativePHP Mobile 4.6.1 with PHP `^8.4`; the app boots in WebView mode at `/mobile/dashboard`.
 - Dependencies updated within constraints (Laravel 13.39, Livewire 4.4.8, Vite 8.3).
 - Mobile login shows the underlying error when `APP_DEBUG` is on.
